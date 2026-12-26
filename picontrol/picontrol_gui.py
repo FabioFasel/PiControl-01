@@ -40,11 +40,32 @@ try:
     import wetter
 except Exception:
     wetter = None
-
-VERSION = "1.0.0"
-GITHUB_REPO = "FabioFasel/picontrol-01"
+try:
+    from . import update_manager
+except Exception:
+    try:
+        import update_manager
+    except Exception:
+        update_manager = None
 
 BASE = Path(__file__).resolve().parent
+VERSION_FILE = BASE / "VERSION"
+
+
+def read_version():
+    # Je nach Installationsstand liegt VERSION im Hauptordner oder im Paketordner.
+    for path in (VERSION_FILE, BASE / "picontrol" / "VERSION"):
+        try:
+            value = path.read_text(encoding="utf-8").strip()
+            if value:
+                return value
+        except OSError:
+            continue
+    return "unbekannt"
+
+
+VERSION = read_version()
+GITHUB_REPO = "FabioFasel/PiControl-01"
 LOGO = BASE / "pi_control_logo.png"
 SETTINGS = BASE / "settings.json"
 CARD, MIXER = "sndrpigooglevoi", "PCM"
@@ -227,20 +248,19 @@ def parse_version(v):
 
 
 def check_github_update():
-    """Fragt das neueste Release auf GitHub ab. Gibt (ok, latest_tag, url, msg) zurueck."""
-    url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+    """Vergleicht die installierte Version mit picontrol/VERSION auf GitHub."""
+    url = f"https://raw.githubusercontent.com/{GITHUB_REPO}/main/picontrol/VERSION"
     req = urllib.request.Request(url, headers={"User-Agent": "PiControl-GUI"})
     try:
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        tag = str(data.get("tag_name") or "").strip()
-        if not tag:
-            return False, "", "", "Kein Release-Tag gefunden"
-        if parse_version(tag) > parse_version(VERSION):
-            return True, tag, data.get("html_url", ""), f"Update verfügbar: {tag}"
-        return True, tag, data.get("html_url", ""), "Du bist aktuell"
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            latest = resp.read().decode("utf-8").strip()
+        if not latest:
+            return False, "", "", "GitHub liefert keine Versionsnummer."
+        if parse_version(latest) > parse_version(VERSION):
+            return True, latest, f"https://github.com/{GITHUB_REPO}/tree/main", f"Update verfügbar: {latest}"
+        return True, latest, f"https://github.com/{GITHUB_REPO}/tree/main", "Du bist auf dem neuesten Stand."
     except Exception as exc:
-        return False, "", "", f"Fehler: {str(exc)[:40]}"
+        return False, "", "", f"Update-Prüfung fehlgeschlagen: {str(exc)[:100]}"
 
 
 def _iw_scan_fallback():
@@ -339,7 +359,7 @@ class App:
         for ms in (300, 1200, 3000):             # nach dem Anzeigen erneut, falls der Fenstermanager es ignoriert
             root.after(ms, lambda: root.attributes("-fullscreen", True))
         root.configure(bg=BG)
-        root.bind("<Control-q>", lambda e: self.quit())
+        root.bind("<Control-q>", lambda e: "break" if self.update_info.get("overlay") else self.quit())
         self.cv = FadeCanvas(root, bg=BG, highlightthickness=0)
         self.cv.pack(fill="both", expand=True)
         self.cv.bind("<Button-1>", self.on_click)
@@ -377,7 +397,7 @@ class App:
         self.phase, self.t0, self.size_drawn, self.dirty = "splash", None, None, True
         self.w = self.h = 0
         self.u = 1.0
-        self.img_full = self.img_mark = None
+        self.img_full = self.img_mark = self.img_splash = None
         self.hits, self.sliders, self.last_sec = [], [], -1
         self.osd_text, self.osd_until, self.osd_last = "", 0, ""
         # Animationen
@@ -402,7 +422,8 @@ class App:
         self.sleeping, self.last_input = False, time.time()
         self.stab, self.pw_mode, self.wifi_sel, self.pw_show = 0, False, "", False
         self.wifi = {"nets": [], "cur": "", "busy": "", "msg": "", "scan": False, "t": 0.0}
-        self.update_info = {"busy": False, "latest": "", "msg": f"Version {VERSION}", "avail": False}
+        self.update_info = {"busy": False, "latest": "", "msg": f"Version {VERSION}",
+                            "avail": False, "overlay": False, "progress": 0}
         self.sub_modes = {}
         self.saver = st.get("saver") if st.get("saver") in ("eyes", "clock") else "eyes"   # Bildschirmschoner
         self.side_open, self.mode_menu, self.hdr = False, False, (0, 0, 0)
@@ -526,6 +547,9 @@ class App:
 
     def handle(self, ev):
         kind, d = ev
+        if self.update_info.get("overlay") and kind not in (
+                "update_result", "update_progress", "update_finished", "update_failed", "update_installed"):
+            return
         if kind == "vol":
             self.wake()
             self.apply_volume(self.volume + d * VOL_STEP)
@@ -559,7 +583,39 @@ class App:
         elif kind == "update_result":
             ok, latest, _url, msg = d
             avail = ok and bool(latest) and parse_version(latest) > parse_version(VERSION)
-            self.update_info = {"busy": False, "latest": latest, "msg": msg, "avail": avail}
+            self.update_info.update(busy=False, latest=latest, msg=msg, avail=avail)
+            if not avail:
+                self.update_info["overlay"] = False
+                try:
+                    self.root.grab_release()
+                except tk.TclError:
+                    pass
+        elif kind == "update_progress":
+            message, percent = d
+            self.update_info.update(busy=True, msg=message, progress=percent, overlay=True)
+        elif kind == "update_finished":
+            self.update_info.update(busy=False, overlay=False, progress=100, msg=d, error="")
+            try:
+                self.root.grab_release()
+            except tk.TclError:
+                pass
+            self.toast(d)
+        elif kind == "update_installed":
+            self.update_info.update(busy=False, overlay=False, progress=100,
+                                    msg=f"Update installiert. Sicherung: {Path(d).name}", error="")
+            try:
+                self.root.grab_release()
+            except tk.TclError:
+                pass
+            # systemd startet den Dienst wegen Restart=always automatisch neu.
+            self.cleanup()
+            self.root.after(350, self.root.destroy)
+        elif kind == "update_failed":
+            self.update_info.update(busy=False, overlay=True, error=str(d), msg="Update fehlgeschlagen")
+            try:
+                self.root.grab_set()
+            except tk.TclError:
+                pass
         self.dirty = True
 
     def toggle_mute(self):
@@ -773,6 +829,13 @@ class App:
 
     def on_click(self, e):
         self.touch()
+        if self.update_info.get("overlay"):
+            if self.update_info.get("error"):
+                for x1, y1, x2, y2, fn in self.hits:
+                    if x1 <= e.x <= x2 and y1 <= e.y <= y2:
+                        fn(e)
+                        return
+            return
         if self.sleeping:                                 # erster Druck weckt nur auf
             self.wake()
             return
@@ -875,6 +938,8 @@ class App:
             self.draw_splash(now)
         else:
             self.draw_main()
+        if self.update_info.get("overlay"):
+            self.draw_update_overlay()
         self.prev_anim = self.need_frames
 
     # ---------- Zeichenhilfen ----------
@@ -893,18 +958,35 @@ class App:
         return self.cv.create_polygon(pts, smooth=True, tags="dyn", **kw)
 
     def load_image(self):
-        self.img_full = self.img_mark = None
-        if not (Image and LOGO.exists()):
+        self.img_full = self.img_mark = self.img_splash = None
+        if not LOGO.is_file():
             return
+        # Pillow liefert eine passend skalierte Version; Tk kann PNG auch ohne Pillow laden.
+        if Image and ImageTk:
+            try:
+                source = Image.open(LOGO).convert("RGBA")
+                splash = source.copy()
+                splash.thumbnail((max(1, int(self.w * 0.48)), max(1, int(self.h * 0.34))),
+                                 Image.LANCZOS)
+                self.img_splash = ImageTk.PhotoImage(splash)
+                mark = source.crop((int(source.width * 0.31), int(source.height * 0.159),
+                                    int(source.width * 0.688), int(source.height * 0.475))).convert("RGB")
+                mark = Image.composite(mark, Image.new("RGB", mark.size, RAIL),
+                                       mark.convert("L").point(lambda v: min(255, v * 3)))
+                mw = int(max(84, min(self.w, self.h) * 0.16) * 0.72)
+                self.img_mark = ImageTk.PhotoImage(mark.resize(
+                    (max(1, mw), max(1, int(mw * mark.height / mark.width))), Image.LANCZOS))
+                return
+            except Exception:
+                self.img_mark = self.img_splash = None
         try:
-            im = Image.open(LOGO).convert("RGB")
-            mark = im.crop((int(im.width * 0.31), int(im.height * 0.159), int(im.width * 0.688), int(im.height * 0.475)))
-            mark = Image.composite(mark, Image.new("RGB", mark.size, RAIL),
-                                   mark.convert("L").point(lambda v: min(255, v * 3)))
-            mw = int(max(84, min(self.w, self.h) * 0.16) * 0.72)
-            self.img_mark = ImageTk.PhotoImage(mark.resize((max(1, mw), max(1, int(mw * mark.height / mark.width))), Image.LANCZOS))
+            raw = tk.PhotoImage(file=str(LOGO))
+            max_w, max_h = max(1, int(self.w * 0.48)), max(1, int(self.h * 0.34))
+            factor = max(1, math.ceil(raw.width() / max_w), math.ceil(raw.height() / max_h))
+            self.img_full = raw
+            self.img_splash = raw.subsample(factor, factor)
         except Exception:
-            self.img_mark = None
+            self.img_full = self.img_splash = None
 
     def show_win(self, attr, widget, x, y, w, h):
         item = getattr(self, attr)
@@ -925,7 +1007,7 @@ class App:
             self.save_alarms()
 
     def wheel(self, d, e=None):
-        if self.phase != "main":
+        if self.update_info.get("overlay") or self.phase != "main":
             return
         if self.page == 2:
             self.scroll_to_end = False
@@ -1036,7 +1118,11 @@ class App:
     def draw_splash(self, now):
         W, H, u = self.w, self.h, self.u
         p = min(1.0, (now - self.t0) / SPLASH_SEC)
-        self.txt(W / 2, H * 0.35, "PICONTROL 01", TEXT, 56)
+        if self.img_splash:
+            # Das Logo bleibt gross genug erkennbar und endet deutlich vor den Systemchecks.
+            self.cv.create_image(W / 2, H * 0.27, image=self.img_splash, tags="dyn")
+        else:
+            self.txt(W / 2, H * 0.27, "PiControl 01", TEXT, 48, True)
         n = len(self.checks)
         for i, (name, ok) in enumerate(self.checks[:min(n, int(p * (n + 1)))]):
             y = H * 0.68 + i * 24 * u
@@ -1123,12 +1209,16 @@ class App:
         cv, W, H, dt = self.cv, self.w, self.h, datetime.now()
         cv.fade, cv.fade_to = a, BG
         size = int(min(W * 0.24, H * 0.36))
-        sec = int(size * 0.45)
-        cy = H * 0.5
-        left = W / 2 - (size * 2.85 + 18 + sec * 1.1) / 2
-        cv.create_text(left, cy, text=dt.strftime("%H:%M"), anchor="w", fill=TEXT, tags="dyn",
+        sec = int(size * 0.45)                 # Sekunden bleiben bewusst kleiner
+        gap = max(24, int(size * 0.22))        # klarer Abstand zwischen Minuten und Sekunden
+        main_width = size * 3.0                # fuenf Monospace-Zeichen: ca. 3 Zeichenbreiten
+        total_width = main_width + gap + sec * 1.1
+        left = (W - total_width) / 2
+        baseline = H * 0.5 + size * 0.34
+        # Beide Texte verwenden denselben unteren Anker: identische Grundlinie.
+        cv.create_text(left, baseline, text=dt.strftime("%H:%M"), anchor="sw", fill=TEXT, tags="dyn",
                        font=("DejaVu Sans Mono", -size, "bold"))
-        cv.create_text(left + size * 2.85 + 18, cy + size * 0.16, text=dt.strftime("%S"), anchor="w",
+        cv.create_text(left + main_width + gap, baseline, text=dt.strftime("%S"), anchor="sw",
                        fill=ACCENT, tags="dyn", font=("DejaVu Sans Mono", -sec, "bold"))
 
     def draw_eyes(self, a):
@@ -2194,7 +2284,8 @@ class App:
     def register_gear_scroll(self, x1, y1, x2, y2, content_bottom):
         u = self.u
         view_h = max(1.0, y2 - y1)
-        total_h = max(view_h, content_bottom - (y1 + self.gear_off))
+        # content_bottom ist die unverschobene Unterkante des gesamten Inhalts.
+        total_h = max(view_h, content_bottom - y1)
         self.gear_max_off = max(0.0, total_h - view_h)
         self.gear_off = max(0.0, min(self.gear_max_off, self.gear_off))
         if self.gear_max_off > 0:
@@ -2235,8 +2326,18 @@ class App:
             for idx in range(hits_before, len(self.hits)):
                 hx1, hy1, hx2, hy2, hfn = self.hits[idx]
                 if hy2 >= y1 - 4 * u:
-                    self.hits[idx] = (hx1, hy1 + dy, hx2, hy2 + dy, hfn)
+                    # Trefferbereiche auf den sichtbaren Einstellungsbereich begrenzen.
+                    clipped_y1, clipped_y2 = max(y1, hy1 + dy), min(y2, hy2 + dy)
+                    if clipped_y2 > clipped_y1:
+                        self.hits[idx] = (hx1, clipped_y1, hx2, clipped_y2, hfn)
+                    else:
+                        self.hits[idx] = (hx1, -10000, hx2, -9999, hfn)
         self.register_gear_scroll(x1, y1, x2, y2, content_bottom)
+        # Tk-Canvas besitzt keine automatische Bereichsmaske: Hintergrund deckt
+        # alles unterhalb des Scrollfensters ab, damit keine Karte herausragt.
+        self.cv.create_rectangle(x1 - 2 * u, y2, x2 + 2 * u, self.h + 2 * u,
+                                 fill=BG, outline="", tags="dyn")
+        self.cv.create_line(x1, py2, x2, py2, fill=LINE, width=max(1, int(u)), tags="dyn")
         if self.stab != 0 or not self.editing_name:
             self.hide_win("name_win")
         if self.stab != 1 or not self.pw_mode:
@@ -2392,15 +2493,87 @@ class App:
         self.touch()
 
     def check_updates(self):
-        if self.update_info["busy"]:
+        if self.update_info.get("busy") or self.update_info.get("overlay"):
             return
-        self.update_info.update(busy=True, msg="Suche auf GitHub …", avail=False)
+        self.update_info.update(busy=True, overlay=True, progress=2,
+                                msg="Suche nach einer neuen Version …", avail=False)
+        try:
+            self.root.grab_set()
+        except tk.TclError:
+            pass
         self.dirty = True
 
         def job():
-            self.q.put(("update_result", check_github_update()))
+            result = check_github_update()
+            self.q.put(("update_result", result))
+            ok, latest, _url, message = result
+            if not ok:
+                self.q.put(("update_failed", message))
+                return
+            if not latest or parse_version(latest) <= parse_version(VERSION):
+                self.q.put(("update_finished", "Du bist auf dem neuesten Stand."))
+                return
+            if update_manager is None:
+                self.q.put(("update_failed", "Das Update-Modul fehlt in picontrol/."))
+                return
+            try:
+                self.q.put(("update_progress", ("Neue Version gefunden. Update wird vorbereitet …", 8)))
+                backup = update_manager.perform_update(
+                    lambda text, percent: self.q.put(("update_progress", (text, percent)))
+                )
+                self.q.put(("update_installed", str(backup)))
+            except Exception as exc:
+                self.q.put(("update_failed", str(exc)[:350]))
 
-        threading.Thread(target=job, daemon=True).start()
+        threading.Thread(target=job, daemon=True, name="PiControlUpdate").start()
+
+    def close_update_error(self):
+        self.update_info.update(overlay=False, error="")
+        try:
+            self.root.grab_release()
+        except tk.TclError:
+            pass
+        self.dirty = True
+
+    def draw_update_overlay(self):
+        """Vollbild-Overlay für Update-Fortschritt oder eine lesbare Fehlermeldung."""
+        cv, w, h, u = self.cv, self.w, self.h, self.u
+        info = self.update_info
+        cv.create_rectangle(0, 0, w, h, fill="#090a10", outline="", tags="dyn")
+        cx, cy = w / 2, h / 2
+        card_w = min(w * 0.82, 820 * u)
+        if info.get("error"):
+            # Treffer der Einstellungen verwerfen: nur der Dialog darf reagieren.
+            self.hits.clear()
+            card_h = min(h * 0.72, 430 * u)
+            self.rrect(cx - card_w / 2, cy - card_h / 2, cx + card_w / 2,
+                       cy + card_h / 2, 28 * u, fill=PANEL, outline=AMBER, width=2)
+            self.txt(cx, cy - card_h / 2 + 58 * u, "Update fehlgeschlagen", AMBER, 27, True)
+            lines, _ = self.wrap(str(info.get("error", "Unbekannter Fehler")), card_w - 100 * u)
+            cv.create_text(cx, cy - 18 * u, text="\n".join(lines[:8]), fill=TEXT,
+                           width=card_w - 100 * u, justify="center",
+                           font=self.f(17, False), tags="dyn")
+            bw, bh = 210 * u, 54 * u
+            bx1, by1 = cx - bw / 2, cy + card_h / 2 - 86 * u
+            self.rrect(bx1, by1, bx1 + bw, by1 + bh, bh / 2, fill=ACCENT, outline=ACCENT)
+            self.txt(cx, by1 + bh / 2, "Schliessen", "white", 18, True)
+            self.hits.append((bx1, by1, bx1 + bw, by1 + bh,
+                              lambda e: self.close_update_error()))
+            return
+        card_h = 300 * u
+        self.rrect(cx - card_w / 2, cy - card_h / 2, cx + card_w / 2,
+                   cy + card_h / 2, 28 * u, fill=PANEL, outline=ACCENT, width=2)
+        self.txt(cx, cy - 92 * u, "PiControl wird aktualisiert", TEXT, 29, True)
+        self.txt(cx, cy - 42 * u, info.get("msg", "Bitte warten …"), DIM, 17, False)
+        x1, x2 = cx - card_w * 0.36, cx + card_w * 0.36
+        by = cy + 22 * u
+        self.rrect(x1, by, x2, by + 16 * u, 8 * u, fill=LINE, outline="")
+        pct = max(0, min(100, int(info.get("progress", 0))))
+        if pct:
+            self.rrect(x1, by, x1 + (x2 - x1) * pct / 100, by + 16 * u,
+                       8 * u, fill=ACCENT, outline="")
+        self.txt(cx, by + 52 * u, f"{pct} %", TEXT, 19, True)
+        self.txt(cx, cy + 112 * u, "Bitte Raspberry Pi nicht ausschalten.", AMBER, 15, False)
 
     def toggle_row(self, x1, x2, y, label, caption, on, key, fn):
         u, h = self.u, 96 * self.u
@@ -2448,16 +2621,20 @@ class App:
             self.hits.append((x, y + 16 * u, x + cw2, y + 80 * u, lambda e, key=key: self.set_saver(key)))
         y += h + 14 * u                                   # Version & GitHub-Update-Check
         up = self.update_info
-        self.rrect(x1, y, x2, y + h, 24 * u, fill=CARD2, outline=LINE, width=1)
-        self.txt(x1 + 36 * u, y + 36 * u, f"Version  {VERSION}", TEXT, 24, True, "w")
-        msg_col = ACCENT if up["avail"] else DIM
-        self.txt(x1 + 36 * u, y + 68 * u, up["msg"], msg_col, 16, False, "w")
-        bw = 170 * u
-        self.pill(x2 - 36 * u - bw, y + 26 * u, x2 - 36 * u, y + 70 * u,
-                  "Prüfe …" if up["busy"] else "Suchen",
+        card_h = 126 * u
+        self.rrect(x1, y, x2, y + card_h, 24 * u, fill=CARD2, outline=LINE, width=1)
+        self.txt(x1 + 36 * u, y + 34 * u, f"Installierte Version  {VERSION}", TEXT, 22, True, "w")
+        bw = 250 * u
+        self.pill(x2 - 36 * u - bw, y + 12 * u, x2 - 36 * u, y + 58 * u,
+                  "Prüfe …" if up["busy"] else "Nach Updates suchen",
                   PANEL, DIM if up["busy"] else TEXT,
-                  None if up["busy"] else self.check_updates, outline=LINE, size=17)
-        return y + h + 16 * u
+                  None if up["busy"] else self.check_updates, outline=LINE, size=15)
+        msg_col = ACCENT if up["avail"] else DIM
+        lines, _ = self.wrap(up.get("msg", ""), x2 - x1 - 72 * u)
+        self.cv.create_text(x1 + 36 * u, y + 82 * u, text="\n".join(lines[:2]),
+                            fill=msg_col, width=x2 - x1 - 72 * u, anchor="nw",
+                            font=self.f(15, False), tags="dyn")
+        return y + card_h + 16 * u
 
     def set_saver(self, key):
         self.saver, self.dirty = key, True

@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "picontrol/picontrol_gui.py"
+      - "picontrol/VERSION"
 
 permissions:
   contents: write
@@ -19,16 +20,14 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Read current version from picontrol/picontrol_gui.py
+      - name: Read current version from picontrol/VERSION
         id: ver
         run: |
           python3 - <<'EOF'
-          import os, pathlib, re
-          text = pathlib.Path("picontrol/picontrol_gui.py").read_text(encoding="utf-8")
-          m = re.search(r'^\s*VERSION\s*=\s*["\']([^"\']+)["\']', text, re.M)
-          if not m:
-              raise SystemExit("VERSION not found")
-          ver = m.group(1).lstrip("v")
+          import os, pathlib
+          ver = pathlib.Path("picontrol/VERSION").read_text(encoding="utf-8").strip().lstrip("v")
+          if not ver:
+              raise SystemExit("Version in picontrol/VERSION is empty")
           tag = f"v{ver}"
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               out.write(f"tag={tag}\n")
