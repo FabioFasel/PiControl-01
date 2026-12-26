@@ -17,7 +17,7 @@ REPOSITORY = "FabioFasel/PiControl-01"
 BRANCH = "main"
 HERE = Path(__file__).resolve().parent
 
-# Der Updater kann im Installationsordner oder in dessen picontrol/-Unterordner liegen.
+
 PROJECT_ROOT = HERE.parent if HERE.name == "picontrol" else HERE
 TARGET = PROJECT_ROOT
 BACKUP_ROOT = PROJECT_ROOT / "backups"
