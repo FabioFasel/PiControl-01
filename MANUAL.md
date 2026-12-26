@@ -52,9 +52,10 @@ PiControl verwendet diesen Installationspfad:
 │   ├── update_manager.py
 │   ├── VERSION
 │   └── pi_control_logo.png
-├── backups/               # automatische Sicherungen
-└── raven-venv/            # Python-Umgebung (falls hier installiert)
-```
+└── backups/               # automatische Sicherungen
+
+Die virtuelle Python-Umgebung liegt in dieser Installation separat unter
+`/home/fabio/raven-venv/`.
 
 Der Update-Mechanismus ersetzt ausschließlich den Ordner `picontrol/`. Die Startdatei `/home/fabio/PiControl/picontrol_gui.py`, die virtuelle Umgebung und andere Dateien außerhalb dieses Ordners werden nicht überschrieben.
 
@@ -135,9 +136,10 @@ Falls du eine neue Umgebung anlegen musst:
 ```bash
 python3 -m venv /home/fabio/raven-venv
 /home/fabio/raven-venv/bin/pip install --upgrade pip
+/home/fabio/raven-venv/bin/pip install numpy requests faster-whisper pillow
 ```
 
-Installiere anschließend die Python-Pakete, die deine PiControl-Installation benötigt. Die Paketliste hängt von den aktivierten Funktionen und deiner Hardware ab.
+Die Installation von `faster-whisper` kann auf einem Raspberry Pi je nach Betriebssystem und verfügbarer ARM64-Version länger dauern. Wenn deine bestehende RavenAI-Umgebung bereits funktioniert, installiere die Pakete nicht erneut.
 
 ## 7. Automatischen GUI-Start mit systemd einrichten
 
