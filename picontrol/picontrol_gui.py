@@ -2512,6 +2512,8 @@ class App:
         cx, cy = w / 2, h / 2
         card_w = min(w * 0.82, 820 * u)
         if info.get("error"):
+            # Treffer der Einstellungen verwerfen: nur der Dialog darf reagieren.
+            self.hits.clear()
             card_h = min(h * 0.72, 430 * u)
             self.rrect(cx - card_w / 2, cy - card_h / 2, cx + card_w / 2,
                        cy + card_h / 2, 28 * u, fill=PANEL, outline=AMBER, width=2)
