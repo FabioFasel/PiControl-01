@@ -57,6 +57,19 @@ def _safe_extract_picontrol(archive_path: Path, staging: Path) -> None:
         raise RuntimeError("Die heruntergeladene Version enthaelt keine picontrol_gui.py.")
 
 
+def _preserve_local_data(current: Path, staging: Path) -> None:
+    """Persoenliche Einstellungen, Chatverlauf und Sprachdateien bleiben erhalten."""
+    for name in ("settings.json", "chats.json.gz", "voices"):
+        source = current / name
+        destination = staging / name
+        if not source.exists() or destination.exists():
+            continue
+        if source.is_dir():
+            shutil.copytree(source, destination, symlinks=False)
+        else:
+            shutil.copy2(source, destination)
+
+
 def perform_update(progress=None):
     """Laedt, sichert und ersetzt picontrol/. Gibt den Backup-Pfad zurueck."""
     parent = TARGET.parent
@@ -87,6 +100,7 @@ def perform_update(progress=None):
 
         _report(progress, "Archiv wird geprüft …", 48)
         _safe_extract_picontrol(archive_path, staging)
+        _preserve_local_data(TARGET, staging)
 
         BACKUP_ROOT.mkdir(parents=True, exist_ok=True)
         stamp = time.strftime("%Y-%m-%d_%H-%M-%S")
