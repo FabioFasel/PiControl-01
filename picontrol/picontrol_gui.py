@@ -355,7 +355,7 @@ class App:
         for ms in (300, 1200, 3000):             # nach dem Anzeigen erneut, falls der Fenstermanager es ignoriert
             root.after(ms, lambda: root.attributes("-fullscreen", True))
         root.configure(bg=BG)
-        root.bind("<Control-q>", lambda e: self.quit())
+        root.bind("<Control-q>", lambda e: "break" if self.update_info.get("overlay") else self.quit())
         self.cv = FadeCanvas(root, bg=BG, highlightthickness=0)
         self.cv.pack(fill="both", expand=True)
         self.cv.bind("<Button-1>", self.on_click)
@@ -543,6 +543,9 @@ class App:
 
     def handle(self, ev):
         kind, d = ev
+        if self.update_info.get("overlay") and kind not in (
+                "update_result", "update_progress", "update_finished", "update_failed"):
+            return
         if kind == "vol":
             self.wake()
             self.apply_volume(self.volume + d * VOL_STEP)
@@ -968,7 +971,7 @@ class App:
             self.save_alarms()
 
     def wheel(self, d, e=None):
-        if self.phase != "main":
+        if self.update_info.get("overlay") or self.phase != "main":
             return
         if self.page == 2:
             self.scroll_to_end = False
