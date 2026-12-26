@@ -1,10 +1,3 @@
-
-"""PiControl 01 - Kontrolleinheit im Stil von Creality OS (blauer Akzentton).
-
-Seiten (Leiste links): Uhr (mit Stoppuhr, Timer, Wecker) | Regler + Mikrofon | Chat mit Raven | Einstellungen | Herunterfahren
-Drehregler und SW3 funktionieren auf jeder Seite (BCM-Nummern):
-  Lautstaerke A=GPIO17 B=GPIO27 | Helligkeit A=GPIO24 B=GPIO23 | SW3=GPIO5 | Mikrofon+LED=GPIO26
-"""
 import json
 import math
 import queue
