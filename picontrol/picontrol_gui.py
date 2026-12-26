@@ -2337,6 +2337,7 @@ class App:
         # alles unterhalb des Scrollfensters ab, damit keine Karte herausragt.
         self.cv.create_rectangle(x1 - 2 * u, y2, x2 + 2 * u, self.h + 2 * u,
                                  fill=BG, outline="", tags="dyn")
+        self.cv.create_line(x1, py2, x2, py2, fill=LINE, width=max(1, int(u)), tags="dyn")
         if self.stab != 0 or not self.editing_name:
             self.hide_win("name_win")
         if self.stab != 1 or not self.pw_mode:
