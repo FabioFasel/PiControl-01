@@ -544,7 +544,7 @@ class App:
     def handle(self, ev):
         kind, d = ev
         if self.update_info.get("overlay") and kind not in (
-                "update_result", "update_progress", "update_finished", "update_failed"):
+                "update_result", "update_progress", "update_finished", "update_failed", "update_installed"):
             return
         if kind == "vol":
             self.wake()
