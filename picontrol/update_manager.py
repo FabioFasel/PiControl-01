@@ -123,6 +123,9 @@ def perform_update(progress=None):
                 old.rename(TARGET)
             raise
 
+        # Archiv und temporaere Dateien vor dem Dienstneustart entfernen.
+        # systemd beendet beim Neustart auch Kindprozesse des GUI-Dienstes.
+        shutil.rmtree(temp, ignore_errors=True)
         _report(progress, "Neustart von PiControl wird vorbereitet …", 92)
         # Der GUI-Dienst laeuft unter demselben Benutzer. sudoers erlaubt nur
         # genau diesen einen systemd-Neustart.
