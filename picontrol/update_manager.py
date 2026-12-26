@@ -77,7 +77,7 @@ def perform_update(progress=None):
         raise RuntimeError(f"Der Programmordner fehlt: {TARGET}")
     _report(progress, "Verbindung zu GitHub wird hergestellt …", 5)
 
-    with tempfile.TemporaryDirectory(prefix="picontrol-update-") as temp_name:
+    with tempfile.TemporaryDirectory(prefix="picontrol-update-", dir=TARGET.parent) as temp_name:
         temp = Path(temp_name)
         archive_path = temp / "source.zip"
         staging = temp / "picontrol"
