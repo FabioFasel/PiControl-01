@@ -2588,16 +2588,20 @@ class App:
             self.hits.append((x, y + 16 * u, x + cw2, y + 80 * u, lambda e, key=key: self.set_saver(key)))
         y += h + 14 * u                                   # Version & GitHub-Update-Check
         up = self.update_info
-        self.rrect(x1, y, x2, y + h, 24 * u, fill=CARD2, outline=LINE, width=1)
-        self.txt(x1 + 36 * u, y + 36 * u, f"Version  {VERSION}", TEXT, 24, True, "w")
-        msg_col = ACCENT if up["avail"] else DIM
-        self.txt(x1 + 36 * u, y + 68 * u, up["msg"], msg_col, 16, False, "w")
+        card_h = 126 * u
+        self.rrect(x1, y, x2, y + card_h, 24 * u, fill=CARD2, outline=LINE, width=1)
+        self.txt(x1 + 36 * u, y + 34 * u, f"Installierte Version  {VERSION}", TEXT, 22, True, "w")
         bw = 250 * u
-        self.pill(x2 - 36 * u - bw, y + 26 * u, x2 - 36 * u, y + 70 * u,
+        self.pill(x2 - 36 * u - bw, y + 12 * u, x2 - 36 * u, y + 58 * u,
                   "Prüfe …" if up["busy"] else "Nach Updates suchen",
                   PANEL, DIM if up["busy"] else TEXT,
                   None if up["busy"] else self.check_updates, outline=LINE, size=15)
-        return y + h + 16 * u
+        msg_col = ACCENT if up["avail"] else DIM
+        lines, _ = self.wrap(up.get("msg", ""), x2 - x1 - 72 * u)
+        self.cv.create_text(x1 + 36 * u, y + 82 * u, text="\n".join(lines[:2]),
+                            fill=msg_col, width=x2 - x1 - 72 * u, anchor="nw",
+                            font=self.f(15, False), tags="dyn")
+        return y + card_h + 16 * u
 
     def set_saver(self, key):
         self.saver, self.dirty = key, True
