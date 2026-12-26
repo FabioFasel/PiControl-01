@@ -955,22 +955,34 @@ class App:
 
     def load_image(self):
         self.img_full = self.img_mark = self.img_splash = None
-        if not (Image and ImageTk and LOGO.is_file()):
+        if not LOGO.is_file():
             return
+        # Pillow liefert eine passend skalierte Version; Tk kann PNG auch ohne Pillow laden.
+        if Image and ImageTk:
+            try:
+                source = Image.open(LOGO).convert("RGBA")
+                splash = source.copy()
+                splash.thumbnail((max(1, int(self.w * 0.48)), max(1, int(self.h * 0.34))),
+                                 Image.LANCZOS)
+                self.img_splash = ImageTk.PhotoImage(splash)
+                mark = source.crop((int(source.width * 0.31), int(source.height * 0.159),
+                                    int(source.width * 0.688), int(source.height * 0.475))).convert("RGB")
+                mark = Image.composite(mark, Image.new("RGB", mark.size, RAIL),
+                                       mark.convert("L").point(lambda v: min(255, v * 3)))
+                mw = int(max(84, min(self.w, self.h) * 0.16) * 0.72)
+                self.img_mark = ImageTk.PhotoImage(mark.resize(
+                    (max(1, mw), max(1, int(mw * mark.height / mark.width))), Image.LANCZOS))
+                return
+            except Exception:
+                self.img_mark = self.img_splash = None
         try:
-            source = Image.open(LOGO).convert("RGBA")
-            splash = source.copy()
-            splash.thumbnail((int(self.w * 0.42), int(self.h * 0.30)), Image.LANCZOS)
-            self.img_splash = ImageTk.PhotoImage(splash)
-            mark = source.crop((int(source.width * 0.31), int(source.height * 0.159),
-                                int(source.width * 0.688), int(source.height * 0.475))).convert("RGB")
-            mark = Image.composite(mark, Image.new("RGB", mark.size, RAIL),
-                                   mark.convert("L").point(lambda v: min(255, v * 3)))
-            mw = int(max(84, min(self.w, self.h) * 0.16) * 0.72)
-            self.img_mark = ImageTk.PhotoImage(mark.resize(
-                (max(1, mw), max(1, int(mw * mark.height / mark.width))), Image.LANCZOS))
+            raw = tk.PhotoImage(file=str(LOGO))
+            max_w, max_h = max(1, int(self.w * 0.48)), max(1, int(self.h * 0.34))
+            factor = max(1, math.ceil(raw.width() / max_w), math.ceil(raw.height() / max_h))
+            self.img_full = raw
+            self.img_splash = raw.subsample(factor, factor)
         except Exception:
-            self.img_mark = self.img_splash = None
+            self.img_full = self.img_splash = None
 
     def show_win(self, attr, widget, x, y, w, h):
         item = getattr(self, attr)
@@ -1103,10 +1115,10 @@ class App:
         W, H, u = self.w, self.h, self.u
         p = min(1.0, (now - self.t0) / SPLASH_SEC)
         if self.img_splash:
-            self.cv.create_image(W / 2, H * 0.30, image=self.img_splash, tags="dyn")
+            # Das Logo bleibt gross genug erkennbar und endet deutlich vor den Systemchecks.
+            self.cv.create_image(W / 2, H * 0.27, image=self.img_splash, tags="dyn")
         else:
-            self.txt(W / 2, H * 0.30, "PICONTROL 01", TEXT, 56)
-        self.txt(W / 2, H * 0.50, "PICONTROL 01", TEXT, 30, True)
+            self.txt(W / 2, H * 0.27, "PiControl 01", TEXT, 48, True)
         n = len(self.checks)
         for i, (name, ok) in enumerate(self.checks[:min(n, int(p * (n + 1)))]):
             y = H * 0.68 + i * 24 * u
@@ -1193,12 +1205,16 @@ class App:
         cv, W, H, dt = self.cv, self.w, self.h, datetime.now()
         cv.fade, cv.fade_to = a, BG
         size = int(min(W * 0.24, H * 0.36))
-        sec = int(size * 0.45)
-        cy = H * 0.5
-        left = W / 2 - (size * 2.85 + 18 + sec * 1.1) / 2
-        cv.create_text(left, cy, text=dt.strftime("%H:%M"), anchor="w", fill=TEXT, tags="dyn",
+        sec = int(size * 0.45)                 # Sekunden bleiben bewusst kleiner
+        gap = max(24, int(size * 0.22))        # klarer Abstand zwischen Minuten und Sekunden
+        main_width = size * 3.0                # fuenf Monospace-Zeichen: ca. 3 Zeichenbreiten
+        total_width = main_width + gap + sec * 1.1
+        left = (W - total_width) / 2
+        baseline = H * 0.5 + size * 0.34
+        # Beide Texte verwenden denselben unteren Anker: identische Grundlinie.
+        cv.create_text(left, baseline, text=dt.strftime("%H:%M"), anchor="sw", fill=TEXT, tags="dyn",
                        font=("DejaVu Sans Mono", -size, "bold"))
-        cv.create_text(left + size * 2.85 + 18, cy + size * 0.16, text=dt.strftime("%S"), anchor="w",
+        cv.create_text(left + main_width + gap, baseline, text=dt.strftime("%S"), anchor="sw",
                        fill=ACCENT, tags="dyn", font=("DejaVu Sans Mono", -sec, "bold"))
 
     def draw_eyes(self, a):
