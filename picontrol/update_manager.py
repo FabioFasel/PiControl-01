@@ -1,7 +1,7 @@
-"""Sicherer Updater fuer PiControl 01.
+"""Sicherer Updater für PiControl 01.
 
 Der GitHub-Ordner picontrol/ wird in das Installationsverzeichnis
-kopiert. Persoenliche Daten, Backups und Laufzeitdateien bleiben erhalten.
+kopiert. Persönliche Daten, Backups und Laufzeitdateien bleiben erhalten.
 """
 from __future__ import annotations
 
@@ -17,7 +17,6 @@ REPOSITORY = "FabioFasel/PiControl-01"
 BRANCH = "main"
 HERE = Path(__file__).resolve().parent
 
-# Der Updater kann im Installationsordner oder in dessen picontrol/-Unterordner liegen.
 PROJECT_ROOT = HERE.parent if HERE.name == "picontrol" else HERE
 TARGET = PROJECT_ROOT
 BACKUP_ROOT = PROJECT_ROOT / "backups"
@@ -44,10 +43,10 @@ def _safe_extract_picontrol(archive_path: Path, staging: Path) -> None:
             if not relative.parts:
                 continue
             if relative.is_absolute() or any(part in ("..", "") for part in relative.parts):
-                raise RuntimeError("Das Update-Archiv enthaelt einen ungueltigen Dateipfad.")
+                raise RuntimeError("Das Update-Archiv enthält einen ungültigen Dateipfad.")
             mode = (info.external_attr >> 16) & 0o170000
             if mode == 0o120000:
-                raise RuntimeError("Das Update-Archiv enthaelt einen nicht erlaubten symbolischen Link.")
+                raise RuntimeError("Das Update-Archiv enthält einen nicht erlaubten symbolischen Link.")
             destination = staging.joinpath(*relative.parts)
             destination.parent.mkdir(parents=True, exist_ok=True)
             if info.is_dir():
@@ -57,7 +56,7 @@ def _safe_extract_picontrol(archive_path: Path, staging: Path) -> None:
                     shutil.copyfileobj(src, dst)
                 found = True
     if not found or not (staging / "picontrol_gui.py").is_file():
-        raise RuntimeError("Das GitHub-Archiv enthaelt keinen gueltigen picontrol/-Programmordner.")
+        raise RuntimeError("Das GitHub-Archiv enthält keinen gültigen picontrol/-Programmordner.")
 
 
 def _backup_ignore(directory, names):
@@ -67,7 +66,7 @@ def _backup_ignore(directory, names):
 
 
 def _overlay_files(staging: Path, target: Path, rollback: Path) -> None:
-    """Installiert Dateien einzeln; bei Fehlern werden ueberschriebene Dateien restauriert."""
+    """Installiert Dateien einzeln; bei Fehlern werden überschriebene Dateien restauriert."""
     installed = []
     try:
         for source in sorted(staging.rglob("*")):
@@ -104,7 +103,7 @@ def _overlay_files(staging: Path, target: Path, rollback: Path) -> None:
 
 
 def perform_update(progress=None):
-    """Laedt, sichert und aktualisiert die Programmdateien im Installationsordner."""
+    """Lädt, sichert und aktualisiert die Programmdateien im Installationsordner."""
     if not TARGET.is_dir():
         raise RuntimeError(f"Der Installationsordner fehlt: {TARGET}")
 
@@ -131,7 +130,7 @@ def perform_update(progress=None):
                 pct = 15 + int(30 * received / total) if total else 30
                 _report(progress, "Programmdateien werden heruntergeladen …", pct)
 
-        _report(progress, "Archiv wird geprueft …", 48)
+        _report(progress, "Archiv wird geprüft …", 48)
         _safe_extract_picontrol(archive_path, staging)
 
         BACKUP_ROOT.mkdir(parents=True, exist_ok=True)

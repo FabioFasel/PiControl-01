@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """PiControl 01 - Kontrolleinheit im Stil von Creality OS (blauer Akzentton).
 
 Seiten (Leiste links): Uhr (mit Stoppuhr, Timer, Wecker) | Regler + Mikrofon | Chat mit Raven | Einstellungen | Herunterfahren
@@ -53,7 +52,6 @@ VERSION_FILE = BASE / "VERSION"
 
 
 def read_version():
-    # Je nach Installationsstand liegt VERSION im Hauptordner oder im Paketordner.
     for path in (VERSION_FILE, BASE / "picontrol" / "VERSION"):
         try:
             value = path.read_text(encoding="utf-8").strip()
@@ -72,18 +70,17 @@ CARD, MIXER = "sndrpigooglevoi", "PCM"
 VOL_A, VOL_B, BRI_A, BRI_B, SW3, MIC_LED = 17, 27, 24, 23, 5, 26
 VOL_STEP, BRI_STEP = 2, 5
 SPLASH_SEC = 2.6
-ANIM_MS = 28                     # Bildabstand waehrend Animationen (~35 Bilder/s); hoeher = sparsamer
+ANIM_MS = 28
 ALARM_WAV = Path(tempfile.gettempdir()) / "picontrol_alarm.wav"
 CLOCK_TABS = ("Uhr", "Stoppuhr", "Timer", "Wecker")
 WD = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 SETTINGS_TABS = ("Profil", "WLAN", "System")
-STANDBY_OPTS = (1, 2, 5, 10, 30)                                 # Minuten bis zum Stand-by
-WINS = ("entry_win", "name_win", "pw_win", "kb_win")             # echte Tk-Widgets im Canvas
+STANDBY_OPTS = (1, 2, 5, 10, 30)
+WINS = ("entry_win", "name_win", "pw_win", "kb_win")
 
-# Blauton aus dem Auge des Logos (#2b8cff) und dunklere Variante (#1558b0)
 BG, RAIL, PANEL, CARD2, LINE = "#0f0e14", "#171520", "#1e1c29", "#2b2938", "#3a3748"
 TEXT, DIM, ACCENT, ACCENT_D, AMBER = "#f5f2f7", "#9d99ab", "#2b8cff", "#1558b0", "#ffb547"
-DEFAULT_NAME = "Fabio"          # gilt, bis in den Einstellungen ein Name gespeichert wird
+DEFAULT_NAME = "Fabio"
 HINTS = ("Sag „Raven“ und stell mir eine Frage", "Mit dem Drehknopf änderst du die Lautstärke",
          "Frag mich doch mal nach dem Wetter", "Tippe auf „RavenAI“, um mit mir zu schreiben")
 LABELS = ("Uhr", "Regler", "RavenAI", "Optionen", "Aus")
@@ -135,7 +132,7 @@ def get_volume():
 
 
 def ensure_mixer():
-    if get_volume() is None:  # Softvol-Regler entsteht erst beim ersten Öffnen
+    if get_volume() is None:
         run(["aplay", "-D", "softvol", "-t", "raw", "-f", "S16_LE", "-r", "48000",
              "-c", "2", "--duration=1", "/dev/zero"], 6)
     return get_volume()
@@ -328,7 +325,6 @@ def list_wifi():
         old = best.get(f[1])
         if old is None or n["use"] or (not old["use"] and sig > old["sig"]):
             best[f[1]] = n
-    # Ergaenzen, falls iw weitere SSIDs sieht, die nmcli gerade ausgelassen hat
     for ssid, extra in _iw_scan_fallback().items():
         if ssid not in best:
             extra["saved"] = ssid in saved
@@ -343,7 +339,7 @@ def wifi_connect_job(ssid, pw, saved, q):
         if pw is None:
             args = ["-w", "30", "con", "up", "id", ssid] if saved else ["-w", "30", "dev", "wifi", "connect", ssid]
         else:
-            nm_run(["con", "delete", "id", ssid], 10)           # alte (evtl. falsche) Zugangsdaten entfernen
+            nm_run(["con", "delete", "id", ssid], 10)
             args = ["-w", "30", "dev", "wifi", "connect", ssid, "password", pw]
         rc, out, err = nm_run(args, 45)
         q.put(("wifi_done", (ssid, rc == 0, nm_error(err or out) if rc else "")))
@@ -356,7 +352,7 @@ class App:
         self.root = root
         root.geometry(f"{root.winfo_screenwidth()}x{root.winfo_screenheight()}+0+0")
         root.attributes("-fullscreen", True)
-        for ms in (300, 1200, 3000):             # nach dem Anzeigen erneut, falls der Fenstermanager es ignoriert
+        for ms in (300, 1200, 3000):
             root.after(ms, lambda: root.attributes("-fullscreen", True))
         root.configure(bg=BG)
         root.bind("<Control-q>", lambda e: "break" if self.update_info.get("overlay") else self.quit())
@@ -365,7 +361,7 @@ class App:
         self.cv.bind("<Button-1>", self.on_click)
         self.cv.bind("<B1-Motion>", lambda e: self.drag and self.drag(e))
         self.cv.bind("<ButtonRelease-1>", self.on_release)
-        root.bind_all("<Button-1>", self.touch, add="+")               # jede Beruehrung/Taste = Aktivitaet
+        root.bind_all("<Button-1>", self.touch, add="+")
         root.bind_all("<Key>", self.touch, add="+")
         self.cv.bind("<Button-4>", lambda e: self.wheel(1, e))
         self.cv.bind("<Button-5>", lambda e: self.wheel(-1, e))
@@ -400,23 +396,21 @@ class App:
         self.img_full = self.img_mark = self.img_splash = None
         self.hits, self.sliders, self.last_sec = [], [], -1
         self.osd_text, self.osd_until, self.osd_last = "", 0, ""
-        # Animationen
         self.av, self.dt, self.now = {}, 0.03, time.time()
         self.last_draw, self.prev_anim, self.need_frames = 0.0, False, False
         self.page_t0, self.main_t0, self.mode_key, self.mode_t0 = -9.0, 0.0, "0", -9.0
         self.scroll_to_end, self.hold, self.kb_letters = False, None, []
         self.hint_idx, self.hint_prev, self.hint_t0, self.hint_seen = None, None, -9.0, 0.0
-        # Uhr-Reiter: Stoppuhr, Timer, Wecker
         self.clock_tab = 0
         self.sw_run, self.sw_t0, self.sw_acc, self.sw_laps = False, 0.0, 0.0, []
         self.tm_set, self.tm_total, self.tm_state, self.tm_end, self.tm_left = 300, 300, "idle", 0.0, 0.0
         self.alarms, self.alarm_dirty, self.alarm_last = self.load_alarms(), False, {}
         self.alarm_sel = 0 if self.alarms else None
         self.ring, self.ring_ev, self.snooze_until = None, None, 0.0
-        self.battery, self.net, self.net_t, self.tbox_text = None, "none", 0.0, "00:00"   # battery: spaeter 0..100
+        self.battery, self.net, self.net_t, self.tbox_text = None, "none", 0.0, "00:00"
         self.edit_field, self.location = "name", self.load_location()
         st = self.read_settings()
-        self.speak_on = bool(st.get("vorlesen", True))                  # Antworten vorlesen
+        self.speak_on = bool(st.get("vorlesen", True))
         self.standby_on = bool(st.get("standby_on", True))
         self.standby_min = st.get("standby_min") if st.get("standby_min") in STANDBY_OPTS else 5
         self.sleeping, self.last_input = False, time.time()
@@ -425,7 +419,7 @@ class App:
         self.update_info = {"busy": False, "latest": "", "msg": f"Version {VERSION}",
                             "avail": False, "overlay": False, "progress": 0}
         self.sub_modes = {}
-        self.saver = st.get("saver") if st.get("saver") in ("eyes", "clock") else "eyes"   # Bildschirmschoner
+        self.saver = st.get("saver") if st.get("saver") in ("eyes", "clock") else "eyes"
         self.side_open, self.mode_menu, self.hdr = False, False, (0, 0, 0)
         self.entry = tk.Entry(root, bg=CARD2, fg=TEXT, insertbackground=ACCENT, relief="flat",
                               highlightthickness=0, bd=0)
@@ -446,11 +440,10 @@ class App:
             self.raven.user_name = self.user_name
             if self.read_settings().get("mode") in raven_core.MODES:
                 self.raven.mode = self.read_settings()["mode"]
-            self.raven.command_hook = self.raven_command          # Timer/Wecker/Stoppuhr per Sprache
+            self.raven.command_hook = self.raven_command
             self.raven.start()
         self.tick()
 
-    # ---------- Hardware ----------
     def init_gpio(self):
         if not GPIO_OK:
             return
@@ -525,7 +518,6 @@ class App:
             self.cmds[kind] = cmd
         self.ev.set()
 
-    # ---------- Aktionen ----------
     def toast(self, text):
         self.osd_text, self.osd_last, self.osd_until, self.dirty = text, text, time.time() + 1.6, True
 
@@ -563,7 +555,7 @@ class App:
             self.toast(d)
         elif kind == "loc_ok":
             self.set_location(*d)
-        elif kind == "cmd":                               # Sprachbefehl von Raven (Timer/Wecker/Stoppuhr)
+        elif kind == "cmd":
             act, box = d
             try:
                 box.put(self.do_command(act))
@@ -607,7 +599,6 @@ class App:
                 self.root.grab_release()
             except tk.TclError:
                 pass
-            # systemd startet den Dienst wegen Restart=always automatisch neu.
             self.cleanup()
             self.root.after(350, self.root.destroy)
         elif kind == "update_failed":
@@ -619,7 +610,6 @@ class App:
         self.dirty = True
 
     def toggle_mute(self):
-        # Nur Mute-Zustand, Raven und LED umschalten; Lautstaerke bleibt unveraendert
         self.muted = not self.muted
         if self.raven:
             self.raven.muted = self.muted
@@ -638,7 +628,7 @@ class App:
         self.page, self.dirty = i, True
         self.confirm_until = 0.0
         if i == 2:
-            self.chat_T, self.scroll_to_end = -1.0, False     # kein Einrutschen beim Oeffnen
+            self.chat_T, self.scroll_to_end = -1.0, False
         if i != 2:
             self.root.focus_set()
 
@@ -651,7 +641,7 @@ class App:
         self.dirty = True
 
     def send_chat(self):
-        if self.busy():                       # waehrend RavenAI denkt, kann nichts gesendet werden
+        if self.busy():
             return
         text = self.entry.get().strip()
         if not text:
@@ -660,7 +650,7 @@ class App:
             self.toast("RavenAI ist nicht verfügbar")
         elif self.raven.submit(text):
             self.entry.delete(0, "end")
-            self.scroll_to_end = True                 # sanft ans Ende des Chats scrollen
+            self.scroll_to_end = True
         else:
             self.toast("RavenAI ist beschäftigt")
         self.dirty = True
@@ -763,7 +753,7 @@ class App:
         self.location = ort
         self.write_settings(ort=ort)
         if self.raven:
-            self.raven.weather_cache = (0.0, "")          # naechste Wetterfrage holt den neuen Ort
+            self.raven.weather_cache = (0.0, "")
         self.toast(msg)
 
     def type_key(self, ch):
@@ -801,7 +791,7 @@ class App:
         if GPIO_OK:
             try:
                 if self.pin_ok["mic"]:
-                    GPIO.output(MIC_LED, GPIO.HIGH)  # Mikrofon-Versorgung definiert lassen
+                    GPIO.output(MIC_LED, GPIO.HIGH)
                 GPIO.cleanup([VOL_A, VOL_B, BRI_A, BRI_B, SW3])
             except Exception:
                 pass
@@ -811,7 +801,7 @@ class App:
         self.root.destroy()
 
     def shutdown(self):
-        if time.time() > self.confirm_until:      # erster Tipp: nachfragen
+        if time.time() > self.confirm_until:
             self.confirm_until, self.dirty = time.time() + 4, True
             return
         self.toast("Fährt herunter …")
