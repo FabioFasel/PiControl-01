@@ -123,27 +123,12 @@ def perform_update(progress=None):
                 old.rename(TARGET)
             raise
 
-        # Archiv und temporaere Dateien vor dem Dienstneustart entfernen.
-        # systemd beendet beim Neustart auch Kindprozesse des GUI-Dienstes.
+        # Kein sudo/systemctl aus dem laufenden GUI-Prozess aufrufen:
+        # systemd beendet beim Dienstneustart sonst unter Umstaenden genau
+        # den Updater, der den Neustart angefordert hat.
+        # Das GUI beendet sich nach Rueckkehr dieser Funktion kontrolliert.
+        # Der Dienst ist mit Restart=always konfiguriert und startet danach
+        # automatisch die gerade installierte Version.
         shutil.rmtree(temp, ignore_errors=True)
-        _report(progress, "Neustart von PiControl wird vorbereitet …", 92)
-        time.sleep(0.5)  # Gibt dem GUI-Hauptthread Zeit, den Status sichtbar zu zeichnen.
-        # Der GUI-Dienst laeuft unter demselben Benutzer. sudoers erlaubt nur
-        # genau diesen einen systemd-Neustart.
-        result = subprocess.run(
-            ["sudo", "-n", "/usr/bin/systemctl", "restart", "picontrol.service"],
-            capture_output=True, text=True, timeout=25,
-        )
-        if result.returncode != 0:
-            # Wenn der Neustart nicht angestossen werden konnte, alte Version
-            # aus dem Backup wiederherstellen.
-            failed = parent / f".picontrol_failed_{stamp}"
-            if TARGET.exists():
-                TARGET.rename(failed)
-            shutil.copytree(backup, TARGET)
-            shutil.rmtree(failed, ignore_errors=True)
-            detail = (result.stderr or result.stdout or "Unbekannter systemd-Fehler").strip()
-            raise RuntimeError(f"Neustart fehlgeschlagen. Alte Version wiederhergestellt. {detail[:300]}")
-
-        _report(progress, "Update abgeschlossen. PiControl startet neu …", 100)
+        _report(progress, "Update installiert. PiControl startet neu …", 100)
         return str(backup)
