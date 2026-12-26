@@ -1013,6 +1013,10 @@ class App:
             self.scroll_to_end = False
             self.chat_off, self.dirty = max(0.0, self.chat_off + d * 70 * self.u), True
         elif self.page == 3 and self.gear_max_off > 0:
+            if e is not None:
+                x1, y1, x2, y2 = getattr(self, "gear_view", (0, 0, self.w, self.h))
+                if not (x1 <= e.x <= x2 and y1 <= e.y <= y2):
+                    return
             self.gear_off = max(0.0, min(self.gear_max_off, self.gear_off - d * 56 * self.u))
             self.dirty = True
 
@@ -2313,6 +2317,7 @@ class App:
         self.tab_bar(bx, bx + 3 * 124 * u, py1 + 44 * u, SETTINGS_TABS, "stab_bar", self.stab, self.set_stab)
         x1, x2, y1 = px1 + 36 * u, px2 - 36 * u, py1 + 96 * u
         y2 = py2 - 16 * u
+        self.gear_view = (x1, y1, x2, y2)
         kbf, ka = (py2 - py1) * 0.46, self.av.get("kb", 0.0)
         hits_before = len(self.hits)
         items_before = set(self.cv.find_all())
