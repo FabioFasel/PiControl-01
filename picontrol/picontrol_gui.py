@@ -2496,13 +2496,38 @@ class App:
 
         threading.Thread(target=job, daemon=True, name="PiControlUpdate").start()
 
+    def close_update_error(self):
+        self.update_info.update(overlay=False, error="")
+        try:
+            self.root.grab_release()
+        except tk.TclError:
+            pass
+        self.dirty = True
+
     def draw_update_overlay(self):
-        """Vollbild-Overlay; on_click und Tk-Grab sperren Eingaben im Hintergrund."""
+        """Vollbild-Overlay für Update-Fortschritt oder eine lesbare Fehlermeldung."""
         cv, w, h, u = self.cv, self.w, self.h, self.u
         info = self.update_info
         cv.create_rectangle(0, 0, w, h, fill="#090a10", outline="", tags="dyn")
         cx, cy = w / 2, h / 2
-        card_w, card_h = min(w * 0.78, 760 * u), 300 * u
+        card_w = min(w * 0.82, 820 * u)
+        if info.get("error"):
+            card_h = min(h * 0.72, 430 * u)
+            self.rrect(cx - card_w / 2, cy - card_h / 2, cx + card_w / 2,
+                       cy + card_h / 2, 28 * u, fill=PANEL, outline=AMBER, width=2)
+            self.txt(cx, cy - card_h / 2 + 58 * u, "Update fehlgeschlagen", AMBER, 27, True)
+            lines, _ = self.wrap(str(info.get("error", "Unbekannter Fehler")), card_w - 100 * u)
+            cv.create_text(cx, cy - 18 * u, text="\n".join(lines[:8]), fill=TEXT,
+                           width=card_w - 100 * u, justify="center",
+                           font=self.f(17, False), tags="dyn")
+            bw, bh = 210 * u, 54 * u
+            bx1, by1 = cx - bw / 2, cy + card_h / 2 - 86 * u
+            self.rrect(bx1, by1, bx1 + bw, by1 + bh, bh / 2, fill=ACCENT, outline=ACCENT)
+            self.txt(cx, by1 + bh / 2, "Schliessen", "white", 18, True)
+            self.hits.append((bx1, by1, bx1 + bw, by1 + bh,
+                              lambda e: self.close_update_error()))
+            return
+        card_h = 300 * u
         self.rrect(cx - card_w / 2, cy - card_h / 2, cx + card_w / 2,
                    cy + card_h / 2, 28 * u, fill=PANEL, outline=ACCENT, width=2)
         self.txt(cx, cy - 92 * u, "PiControl wird aktualisiert", TEXT, 29, True)
