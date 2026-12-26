@@ -62,6 +62,7 @@ def _safe_extract_picontrol(archive_path: Path, staging: Path) -> None:
 
 def _backup_ignore(directory, names):
     ignored = set(names) & (PRESERVED_NAMES | TRANSIENT_NAMES)
+    ignored.update(name for name in names if name.startswith("picontrol-update-"))
     return ignored
 
 
