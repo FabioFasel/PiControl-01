@@ -1215,8 +1215,13 @@ class App:
         size = max(24, int(min(W * 0.24, H * 0.36)))
         sec = max(16, int(size * 0.45))
         gap = max(24, int(size * 0.22))
-        main_font = tkfont.Font(root=self.root, family="DejaVu Sans Mono", size=-size, weight="bold")
-        sec_font = tkfont.Font(root=self.root, family="DejaVu Sans Mono", size=-sec, weight="bold")
+        if not hasattr(self, "saver_main_font"):
+            self.saver_main_font = tkfont.Font(root=self.root, family="DejaVu Sans Mono", size=-size, weight="bold")
+            self.saver_sec_font = tkfont.Font(root=self.root, family="DejaVu Sans Mono", size=-sec, weight="bold")
+        else:
+            self.saver_main_font.configure(size=-size)
+            self.saver_sec_font.configure(size=-sec)
+        main_font, sec_font = self.saver_main_font, self.saver_sec_font
         main_width = main_font.measure(dt.strftime("%H:%M"))
         sec_width = sec_font.measure(dt.strftime("%S"))
         total_width = main_width + gap + sec_width
