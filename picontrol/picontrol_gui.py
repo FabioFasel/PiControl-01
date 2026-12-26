@@ -53,11 +53,15 @@ VERSION_FILE = BASE / "VERSION"
 
 
 def read_version():
-    try:
-        value = VERSION_FILE.read_text(encoding="utf-8").strip()
-        return value or "unbekannt"
-    except OSError:
-        return "1.0.0"
+    # Je nach Installationsstand liegt VERSION im Hauptordner oder im Paketordner.
+    for path in (VERSION_FILE, BASE / "picontrol" / "VERSION"):
+        try:
+            value = path.read_text(encoding="utf-8").strip()
+            if value:
+                return value
+        except OSError:
+            continue
+    return "unbekannt"
 
 
 VERSION = read_version()
@@ -2280,7 +2284,8 @@ class App:
     def register_gear_scroll(self, x1, y1, x2, y2, content_bottom):
         u = self.u
         view_h = max(1.0, y2 - y1)
-        total_h = max(view_h, content_bottom - (y1 + self.gear_off))
+        # content_bottom ist die unverschobene Unterkante des gesamten Inhalts.
+        total_h = max(view_h, content_bottom - y1)
         self.gear_max_off = max(0.0, total_h - view_h)
         self.gear_off = max(0.0, min(self.gear_max_off, self.gear_off))
         if self.gear_max_off > 0:
@@ -2321,8 +2326,17 @@ class App:
             for idx in range(hits_before, len(self.hits)):
                 hx1, hy1, hx2, hy2, hfn = self.hits[idx]
                 if hy2 >= y1 - 4 * u:
-                    self.hits[idx] = (hx1, hy1 + dy, hx2, hy2 + dy, hfn)
+                    # Trefferbereiche auf den sichtbaren Einstellungsbereich begrenzen.
+                    clipped_y1, clipped_y2 = max(y1, hy1 + dy), min(y2, hy2 + dy)
+                    if clipped_y2 > clipped_y1:
+                        self.hits[idx] = (hx1, clipped_y1, hx2, clipped_y2, hfn)
+                    else:
+                        self.hits[idx] = (hx1, -10000, hx2, -9999, hfn)
         self.register_gear_scroll(x1, y1, x2, y2, content_bottom)
+        # Tk-Canvas besitzt keine automatische Bereichsmaske: Hintergrund deckt
+        # alles unterhalb des Scrollfensters ab, damit keine Karte herausragt.
+        self.cv.create_rectangle(x1 - 2 * u, y2, x2 + 2 * u, self.h + 2 * u,
+                                 fill=BG, outline="", tags="dyn")
         if self.stab != 0 or not self.editing_name:
             self.hide_win("name_win")
         if self.stab != 1 or not self.pw_mode:
