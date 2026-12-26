@@ -193,59 +193,31 @@ Protokoll anzeigen:
 journalctl -u picontrol.service -n 100 --no-pager
 ```
 
-## 8. Berechtigung für den Update-Neustart einrichten
+## 8. Automatischen Neustart nach einem Update
 
-PiControl läuft als normaler Benutzer. Für das Update benötigt es nur die Berechtigung, genau den PiControl-Dienst neu zu starten.
+Für die Update-Funktion ist **keine zusätzliche sudoers-Berechtigung** nötig.
 
-Sichere sudoers-Datei mit `visudo` öffnen:
+Die systemd-Service-Datei aus Schritt 7 enthält bereits:
+
+```ini
+Restart=always
+RestartSec=3
+```
+
+Nach erfolgreicher Installation beendet sich das laufende GUI kontrolliert. systemd startet PiControl danach automatisch mit den neuen Programmdateien neu.
+
+Prüfen, ob die Einstellung vorhanden ist:
 
 ```bash
-sudo visudo -f /etc/sudoers.d/picontrol-update
+systemctl cat picontrol.service
 ```
 
-Diese Zeile eintragen (Benutzername anpassen):
-
-```text
-fabio ALL=(root) NOPASSWD: /usr/bin/systemctl restart picontrol.service
-```
-
-Datei speichern und Berechtigungen prüfen:
+Falls `Restart=always` fehlt, Service-Datei wie in Schritt 7 gezeigt ergänzen und anschliessend ausführen:
 
 ```bash
-sudo chmod 0440 /etc/sudoers.d/picontrol-update
-sudo visudo -c
+sudo systemctl daemon-reload
+sudo systemctl restart picontrol.service
 ```
-
-Neustart-Berechtigung testen:
-
-```bash
-sudo -n /usr/bin/systemctl restart picontrol.service
-```
-
-Wenn der Befehl ohne Passwortabfrage ausgeführt wird, ist die Berechtigung eingerichtet.
-
-## 9. Update-Funktion im GUI verwenden
-
-Öffne im PiControl-GUI:
-
-1. **Optionen** auswählen.
-2. Den Reiter **System** öffnen.
-3. Die installierte Versionsnummer wird angezeigt.
-4. Auf **Nach Updates suchen** drücken.
-
-Wenn eine neuere Version vorhanden ist, läuft das Update automatisch:
-
-- Das GUI zeigt ein Vollbild-Overlay.
-- Die Bedienung des restlichen GUI wird währenddessen gesperrt.
-- PiControl lädt das GitHub-Archiv herunter.
-- Das Archiv wird geprüft.
-- Der vorhandene Ordner `picontrol/` wird nach `/home/fabio/PiControl/backups/` gesichert.
-- Die neuen Programmdateien werden übernommen.
-- `picontrol.service` wird neu gestartet.
-
-Währenddessen den Raspberry Pi nicht ausschalten und die Stromversorgung nicht trennen.
-
-Wenn keine neuere Version verfügbar ist, erscheint eine entsprechende Meldung. Wenn ein Fehler auftritt, wird das Overlay geschlossen und eine Fehlermeldung angezeigt. Die vorherige Sicherung bleibt erhalten.
 
 ## 10. Welche persönlichen Daten bleiben erhalten?
 
