@@ -1,109 +1,115 @@
-# PiControl 01 – Installations- und Update-Handbuch
+# PiControl 01 Manual
 
-Diese Anleitung erklärt die Einrichtung von PiControl 01 auf einem Raspberry Pi. Sie ist bewusst Schritt für Schritt geschrieben. Befehle können direkt in ein Terminal kopiert werden.
+This manual explains how to install, start, update and repair PiControl 01 on a Raspberry Pi.
 
-## 1. Voraussetzungen
+The steps use simple English. You can copy the commands into a terminal.
 
-- Raspberry Pi mit Raspberry Pi OS
-- Internetverbindung
-- Ein normaler Linux-Benutzer (in den Beispielen heißt er `fabio`)
-- Die PiControl-Projektdateien aus diesem Repository
+## 1. What you need
 
-**Wichtig:** Ersetze in allen Befehlen und Dateiinhalten `fabio` durch deinen eigenen Linux-Benutzernamen.
+- A Raspberry Pi with Raspberry Pi OS
+- An internet connection
+- A Linux user account
+- The PiControl 01 files from this GitHub repository
 
-Benutzernamen anzeigen:
+The examples use the user name `fabio`. If your user name is different, replace `fabio` in every path and command.
+
+To see your user name, run:
 
 ```bash
 whoami
 ```
 
-Die UID anzeigen (für `XDG_RUNTIME_DIR`):
+To see your user ID, run:
 
 ```bash
 id -u
 ```
 
-## 2. Raspberry Pi vorbereiten
+## 2. Update Raspberry Pi OS
 
-System aktualisieren:
+Open a terminal and run:
 
 ```bash
 sudo apt update
 sudo apt full-upgrade -y
 ```
 
-Benötigte Werkzeuge installieren:
+Install the tools used by this guide:
 
 ```bash
 sudo apt install -y python3 python3-venv git curl unzip rsync
 ```
 
-## 3. Ordnerstruktur
+## 3. Folder layout
 
-PiControl verwendet diesen Installationspfad:
+PiControl uses this folder:
 
 ```text
 /home/fabio/PiControl/
-├── picontrol_gui.py       # Startdatei für systemd
-├── picontrol/             # Programmdateien, die aktualisiert werden
+├── picontrol_gui.py
+├── picontrol/
 │   ├── picontrol_gui.py
 │   ├── raven_core.py
 │   ├── wetter.py
 │   ├── update_manager.py
 │   ├── VERSION
 │   └── pi_control_logo.png
-└── backups/               # automatische Sicherungen
+└── backups/
+```
 
-Die virtuelle Python-Umgebung liegt in dieser Installation separat unter
-`/home/fabio/raven-venv/`.
+The Python environment is stored here:
 
-Der Update-Mechanismus ersetzt ausschließlich den Ordner `picontrol/`. Die Startdatei `/home/fabio/PiControl/picontrol_gui.py`, die virtuelle Umgebung und andere Dateien außerhalb dieses Ordners werden nicht überschrieben.
+```text
+/home/fabio/raven-venv/
+```
 
-Ordner anlegen:
+The update tool replaces only the `picontrol/` folder. It does not replace the start file, the Python environment or your other files.
+
+Create the folders:
 
 ```bash
 mkdir -p /home/fabio/PiControl/picontrol
 mkdir -p /home/fabio/PiControl/backups
 ```
 
-## 4. Programmdateien erstmalig herunterladen
+## 4. Download the program files
 
-Diesen Schritt brauchst du bei einer neuen Installation oder wenn du die Update-Funktion zum ersten Mal einrichtest.
+Do this for a new installation or when setting up the update tool for the first time.
 
 ```bash
 cd /tmp
 curl -L https://github.com/FabioFasel/PiControl-01/archive/refs/heads/main.zip -o PiControl-01-main.zip
 unzip -q -o PiControl-01-main.zip
-```
-
-Programmdateien in den Installationsordner kopieren:
-
-```bash
 mkdir -p /home/fabio/PiControl/picontrol
 rsync -a /tmp/PiControl-01-main/picontrol/ /home/fabio/PiControl/picontrol/
 ```
 
-Wenn dort bereits eine ältere Installation liegt, erstelle vorher eine Sicherung:
+If an older version is already installed, make a backup before copying the new files:
 
 ```bash
 mkdir -p /home/fabio/PiControl/backups
-cp -a /home/fabio/PiControl/picontrol \
-  /home/fabio/PiControl/backups/picontrol_vor_ersteinrichtung_$(date +%Y-%m-%d_%H-%M-%S)
+cp -a /home/fabio/PiControl/picontrol /home/fabio/PiControl/backups/picontrol_before_setup_$(date +%Y-%m-%d_%H-%M-%S)
 ```
 
-**Achtung:** Der manuelle Kopierschritt ist für die erste Einrichtung gedacht. Für spätere Updates bitte die Schaltfläche im GUI verwenden. Sie sichert und übernimmt die persönlichen Dateien automatisch.
+This manual copy is for the first setup only. For later updates, use the update button in PiControl.
 
-## 5. Startdatei für das GUI
+## 5. Create the start file
 
-Die systemd-Konfiguration startet `/home/fabio/PiControl/picontrol_gui.py`. Diese Datei ist ein kleiner Starter, der das eigentliche GUI aus dem Unterordner lädt.
+The system service starts this file:
 
-Wenn du bereits eine funktionierende Startdatei hast, behalte sie bei. Nur wenn sie fehlt, kannst du sie so erstellen:
+```text
+/home/fabio/PiControl/picontrol_gui.py
+```
+
+It loads the main app from the `picontrol/` folder.
+
+If the file already works, keep it. If it is missing, create it:
 
 ```bash
 nano /home/fabio/PiControl/picontrol_gui.py
 ```
 
-Inhalt:
+Paste this code:
 
 ```python
 #!/usr/bin/env python3
@@ -121,17 +127,17 @@ App(root)
 root.mainloop()
 ```
 
-Speichern und ausführbar machen:
+Save the file and make it executable:
 
 ```bash
 chmod +x /home/fabio/PiControl/picontrol_gui.py
 ```
 
-## 6. Python-Umgebung
+## 6. Set up Python
 
-Wenn deine Installation bereits die virtuelle Umgebung `/home/fabio/raven-venv` verwendet, behalte sie bei.
+If `/home/fabio/raven-venv` already works, keep using it.
 
-Falls du eine neue Umgebung anlegen musst:
+To create a new Python environment, run:
 
 ```bash
 python3 -m venv /home/fabio/raven-venv
@@ -139,17 +145,17 @@ python3 -m venv /home/fabio/raven-venv
 /home/fabio/raven-venv/bin/pip install numpy requests faster-whisper pillow
 ```
 
-Die Installation von `faster-whisper` kann auf einem Raspberry Pi je nach Betriebssystem und verfügbarer ARM64-Version länger dauern. Wenn deine bestehende RavenAI-Umgebung bereits funktioniert, installiere die Pakete nicht erneut.
+Installing `faster-whisper` can take a long time on a Raspberry Pi. If RavenAI already works, do not install these packages again.
 
-## 7. Automatischen GUI-Start mit systemd einrichten
+## 7. Start PiControl automatically
 
-Service-Datei erstellen:
+Create the system service file:
 
 ```bash
 sudo nano /etc/systemd/system/picontrol.service
 ```
 
-Folgenden Inhalt einfügen. Ersetze `fabio` und passe `XDG_RUNTIME_DIR` an die UID aus Schritt 1 an:
+Paste this text. Change the user name and the user ID if needed:
 
 ```ini
 [Unit]
@@ -173,7 +179,9 @@ RestartSec=3
 WantedBy=graphical.target
 ```
 
-Datei speichern, systemd neu laden und Autostart aktivieren:
+For `XDG_RUNTIME_DIR`, use `/run/user/1000` only if the user ID from step 1 is `1000`.
+
+Save the file. Then run:
 
 ```bash
 sudo systemctl daemon-reload
@@ -181,215 +189,220 @@ sudo systemctl enable picontrol.service
 sudo systemctl start picontrol.service
 ```
 
-Status kontrollieren:
+Check the service:
 
 ```bash
 systemctl status picontrol.service
 ```
 
-Protokoll anzeigen:
+Show recent log messages:
 
 ```bash
 journalctl -u picontrol.service -n 100 --no-pager
 ```
 
-## 8. Automatischen Neustart nach einem Update
+## 8. How automatic restart works
 
-Für die Update-Funktion ist **keine zusätzliche sudoers-Berechtigung** nötig.
-
-Die systemd-Service-Datei aus Schritt 7 enthält bereits:
+The service file has these lines:
 
 ```ini
 Restart=always
 RestartSec=3
 ```
 
-Nach erfolgreicher Installation beendet sich das laufende GUI kontrolliert. systemd startet PiControl danach automatisch mit den neuen Programmdateien neu.
+After an update, PiControl closes itself. The system service starts it again.
 
-Prüfen, ob die Einstellung vorhanden ist:
+You do not need an extra sudoers rule for this restart.
+
+To check the service settings, run:
 
 ```bash
 systemctl cat picontrol.service
 ```
 
-Falls `Restart=always` fehlt, Service-Datei wie in Schritt 7 gezeigt ergänzen und anschliessend ausführen:
+If you change the service file, reload and restart it:
 
 ```bash
 sudo systemctl daemon-reload
 sudo systemctl restart picontrol.service
 ```
 
-## 9. Update-Funktion im GUI verwenden
+## 9. Install updates from PiControl
 
-Öffne im PiControl-GUI:
+On the PiControl screen:
 
-1. **Optionen** auswählen.
-2. Den Reiter **System** öffnen.
-3. Die installierte Versionsnummer wird angezeigt.
-4. Auf **Nach Updates suchen** drücken.
+1. Open **Settings**.
+2. Open the **System** tab.
+3. Check the installed version.
+4. Select **Check for updates**.
 
-Wenn eine neuere Version vorhanden ist, läuft das Update automatisch:
+If a new version is available, PiControl will:
 
-- Das GUI zeigt ein Vollbild-Overlay und sperrt die Bedienung.
-- PiControl lädt das GitHub-Archiv herunter und prüft die Dateien.
-- Der vorhandene Ordner `picontrol/` wird nach `/home/fabio/PiControl/backups/` gesichert.
-- Nur der Ordner `picontrol/` wird durch die neue Version ersetzt.
-- Das GUI beendet sich kontrolliert. systemd startet den Dienst automatisch neu, weil `Restart=always` gesetzt ist.
+- Show an update screen and lock the controls.
+- Download the new files from GitHub.
+- Save a backup of the current `picontrol/` folder.
+- Replace the program files with the new version.
+- Close the app so the system service can start it again.
 
-Währenddessen den Raspberry Pi nicht ausschalten und die Stromversorgung nicht trennen.
+Do not turn off the Raspberry Pi or unplug its power during an update.
 
-Wenn keine neuere Version verfügbar ist, erscheint eine entsprechende Meldung. Bei einem Fehler erscheint ein eigenes Vollbild-Fenster mit der Fehlermeldung. Über **Schliessen** gelangst du zurück. Eine bereits erstellte Sicherung bleibt erhalten.
+If there is no new version, PiControl will tell you. If the update fails, it will show an error. The backup is kept.
 
-## 10. Welche persönlichen Daten bleiben erhalten?
+## 10. Your personal files
 
-Der Updater aktualisiert nur `/home/fabio/PiControl/picontrol/`. Vor dem Austausch wird eine vollständige Sicherung dieses Ordners erstellt.
+The update tool keeps these files:
 
-Zusätzlich übernimmt der Updater diese persönlichen Dateien aus der alten Installation in die neue:
+- `settings.json` – your settings
+- `chats.json.gz` – your RavenAI chat history
+- `voices/` – saved voice files
 
-- `settings.json` – persönliche Einstellungen
-- `chats.json.gz` – gespeicherte RavenAI-Chats
-- `voices/` – lokal gespeicherte Sprachdateien
+It also keeps the start file, the Python environment and files outside the `picontrol/` folder.
 
-Die Startdatei, die Python-Umgebung und Dateien außerhalb von `picontrol/` werden nicht verändert.
+A backup of the old program folder is saved in:
 
-## 11. Version für eine neue Veröffentlichung erhöhen
+```text
+/home/fabio/PiControl/backups/
+```
 
-Die Versionsnummer liegt in:
+## 11. Change the version number
+
+The version number is stored in:
 
 ```text
 picontrol/VERSION
 ```
 
-Datei bearbeiten:
+To edit it, run this command from the project folder:
 
 ```bash
 nano picontrol/VERSION
 ```
 
-Beispiel:
+Use a number such as:
 
 ```text
-1.0.2
+1.0.6
 ```
 
-Bei jeder Veröffentlichung mit neuen Programmänderungen muss diese Nummer erhöht und zusammen mit dem Code auf den Branch `main` hochgeladen werden. Das GUI vergleicht die installierte Nummer mit dieser Datei auf GitHub.
+When you publish a new release, increase this number and upload it with the program files to the `main` branch on GitHub.
 
-Empfohlene Schreibweise: `Hauptversion.Nebenversion.Korrektur`, zum Beispiel `1.0.2`.
+## 12. Useful service commands
 
-## 12. Dienst verwalten
-
-PiControl starten:
+Start PiControl:
 
 ```bash
 sudo systemctl start picontrol.service
 ```
 
-PiControl stoppen:
+Stop PiControl:
 
 ```bash
 sudo systemctl stop picontrol.service
 ```
 
-PiControl neu starten:
+Restart PiControl:
 
 ```bash
 sudo systemctl restart picontrol.service
 ```
 
-Autostart aktivieren:
+Turn automatic start on:
 
 ```bash
 sudo systemctl enable picontrol.service
 ```
 
-Autostart deaktivieren:
+Turn automatic start off:
 
 ```bash
 sudo systemctl disable picontrol.service
 ```
 
-Status prüfen:
+Show the service status:
 
 ```bash
 systemctl status picontrol.service
 ```
 
-Live-Protokoll anzeigen:
+Show live log messages:
 
 ```bash
 journalctl -u picontrol.service -f
 ```
 
-## 13. Backup wiederherstellen
+## 13. Restore a backup
 
-Wenn nach einem Update ein Problem auftritt, kannst du die vorherige Version wiederherstellen.
+If PiControl has a problem after an update, you can restore an older version.
 
-Dienst stoppen:
+Stop the service:
 
 ```bash
 sudo systemctl stop picontrol.service
 ```
 
-Vorhandene Sicherungen anzeigen:
+Show the available backups:
 
 ```bash
 ls -lt /home/fabio/PiControl/backups
 ```
 
-Den Namen der gewünschten Sicherung notieren. Danach `DATUM` im folgenden Befehl ersetzen:
+Choose the backup you want to restore. Replace `BACKUP_NAME` below with its exact folder name:
 
 ```bash
-mv /home/fabio/PiControl/picontrol /home/fabio/PiControl/picontrol_fehlerhaft
-cp -a /home/fabio/PiControl/backups/picontrol_DATUM /home/fabio/PiControl/picontrol
+mv /home/fabio/PiControl/picontrol /home/fabio/PiControl/picontrol_broken
+cp -a /home/fabio/PiControl/backups/BACKUP_NAME /home/fabio/PiControl/picontrol
 sudo chown -R fabio:fabio /home/fabio/PiControl/picontrol
 sudo systemctl start picontrol.service
 ```
 
-## 14. Fehlerbehebung
+## 14. Fix common problems
 
-### Das GUI startet nicht
+### PiControl does not start
+
+Check the service:
 
 ```bash
 systemctl status picontrol.service
 journalctl -u picontrol.service -n 100 --no-pager
 ```
 
-### GitHub ist nicht erreichbar
+### GitHub cannot be reached
 
-Prüfe die Internetverbindung:
+Check your internet connection:
 
 ```bash
 ping -c 4 github.com
 ```
 
-### PiControl startet nach dem Update nicht automatisch neu
+### PiControl does not restart after an update
 
-Prüfe, ob im Service `Restart=always` eingetragen ist:
+Check that the service has `Restart=always`:
 
 ```bash
 systemctl cat picontrol.service
 ```
 
-Danach den Dienststatus und das Protokoll prüfen:
+Then check the status and logs:
 
 ```bash
 systemctl status picontrol.service
 journalctl -u picontrol.service -n 100 --no-pager
 ```
 
-### Der Update-Ordner oder das Update-Modul fehlt
+### Program files are missing
+
+List the program folder:
 
 ```bash
 ls -la /home/fabio/PiControl/picontrol
 ```
 
-Es müssen mindestens `picontrol_gui.py`, `raven_core.py`, `wetter.py`, `update_manager.py` und `VERSION` vorhanden sein.
+These files should be there: `picontrol_gui.py`, `raven_core.py`, `wetter.py`, `update_manager.py` and `VERSION`.
 
-## 15. Sicherheitshinweise
+## 15. Safety
 
-- PiControl nicht als root starten.
-- Nur den einzelnen Dienst-Neustart in sudoers freigeben.
-- Keine unbekannten Dateien oder Skripte mit Administratorrechten ausführen.
-- Die automatische Update-Funktion nur mit dem offiziellen Repository verwenden.
-- Vor manuellen Dateiänderungen immer eine Sicherung erstellen.
-- Die Stromversorgung während eines Updates nicht unterbrechen.
+- Do not run PiControl as the root user.
+- Do not run unknown scripts with administrator rights.
+- Use the official GitHub repository for updates.
+- Make a backup before changing files by hand.
+- Do not disconnect the power during an update.

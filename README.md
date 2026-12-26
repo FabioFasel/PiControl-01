@@ -2,21 +2,29 @@
 
 **Control More. Do More.**
 
-PiControl 01 ist eine grafische Steuerzentrale für den Raspberry Pi. Das Projekt verbindet die Bedienung von Uhr, Stoppuhr, Timer, Wecker, Lautstärke, Display-Helligkeit, WLAN und RavenAI in einer Touch-Oberfläche.
+PiControl 01 is a touch-friendly control panel for the Raspberry Pi.
 
-## Dokumentation
+It brings these tools together in one simple screen:
 
-Die vollständige Installations-, Einrichtungs- und Update-Anleitung findest du hier:
+- Clock, stopwatch, timer and alarm
+- Volume and screen brightness controls
+- Wi-Fi settings
+- RavenAI voice assistant
+- System settings and software updates
 
-- [MANUAL.md – Schritt-für-Schritt-Anleitung](MANUAL.md)
+## Documentation
 
-## Update-Funktion
+See the [PiControl 01 Manual](MANUAL.md) for setup, installation, updates and help.
 
-Unter **Optionen → System** zeigt PiControl die installierte Version an. Über **Nach Updates suchen** wird die Version auf GitHub geprüft. Wenn eine neuere Version vorhanden ist, wird der Programmordner `picontrol/` gesichert und aktualisiert. Währenddessen sperrt ein Vollbild-Overlay die Bedienung. Anschließend beendet sich das GUI kontrolliert; systemd startet `picontrol.service` automatisch neu (`Restart=always`).
+## Software updates
 
-Persönliche Einstellungen, gespeicherte RavenAI-Chats und lokale Sprachdateien werden beim Update übernommen. Für den automatischen Neustart ist keine zusätzliche sudoers-Berechtigung erforderlich.
+Open **Settings → System** and select **Check for updates**.
 
-## Projektstruktur
+PiControl checks the latest version on GitHub. If an update is available, it saves a backup and updates the program files. Your personal settings, RavenAI chats and voice files are kept.
+
+The app closes after the update. The system service starts it again.
+
+## Project files
 
 ```text
 picontrol/
@@ -30,6 +38,4 @@ picontrol/
 
 ## Version
 
-Aktuelle Programmversion: **1.0.3**
-
-Bei einer neuen Veröffentlichung muss `picontrol/VERSION` erhöht und zusammen mit dem Programmcode auf dem Branch `main` veröffentlicht werden.
+The current version is stored in `picontrol/VERSION`.

@@ -1,9 +1,3 @@
-"""PiControl 01 - Kontrolleinheit im Stil von Creality OS (blauer Akzentton).
-
-Seiten (Leiste links): Uhr (mit Stoppuhr, Timer, Wecker) | Regler + Mikrofon | Chat mit Raven | Einstellungen | Herunterfahren
-Drehregler und SW3 funktionieren auf jeder Seite (BCM-Nummern):
-  Lautstaerke A=GPIO17 B=GPIO27 | Helligkeit A=GPIO24 B=GPIO23 | SW3=GPIO5 | Mikrofon+LED=GPIO26
-"""
 import json
 import math
 import queue
@@ -52,6 +46,7 @@ VERSION_FILE = BASE / "VERSION"
 
 
 def read_version():
+    
     for path in (VERSION_FILE, BASE / "picontrol" / "VERSION"):
         try:
             value = path.read_text(encoding="utf-8").strip()
@@ -70,17 +65,18 @@ CARD, MIXER = "sndrpigooglevoi", "PCM"
 VOL_A, VOL_B, BRI_A, BRI_B, SW3, MIC_LED = 17, 27, 24, 23, 5, 26
 VOL_STEP, BRI_STEP = 2, 5
 SPLASH_SEC = 2.6
-ANIM_MS = 28
+ANIM_MS = 28                     
 ALARM_WAV = Path(tempfile.gettempdir()) / "picontrol_alarm.wav"
 CLOCK_TABS = ("Uhr", "Stoppuhr", "Timer", "Wecker")
 WD = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 SETTINGS_TABS = ("Profil", "WLAN", "System")
-STANDBY_OPTS = (1, 2, 5, 10, 30)
-WINS = ("entry_win", "name_win", "pw_win", "kb_win")
+STANDBY_OPTS = (1, 2, 5, 10, 30)                                 
+WINS = ("entry_win", "name_win", "pw_win", "kb_win")             
+
 
 BG, RAIL, PANEL, CARD2, LINE = "#0f0e14", "#171520", "#1e1c29", "#2b2938", "#3a3748"
 TEXT, DIM, ACCENT, ACCENT_D, AMBER = "#f5f2f7", "#9d99ab", "#2b8cff", "#1558b0", "#ffb547"
-DEFAULT_NAME = "Fabio"
+DEFAULT_NAME = "Fabio"          
 HINTS = ("Sag „Raven“ und stell mir eine Frage", "Mit dem Drehknopf änderst du die Lautstärke",
          "Frag mich doch mal nach dem Wetter", "Tippe auf „RavenAI“, um mit mir zu schreiben")
 LABELS = ("Uhr", "Regler", "RavenAI", "Optionen", "Aus")
@@ -132,7 +128,7 @@ def get_volume():
 
 
 def ensure_mixer():
-    if get_volume() is None:
+    if get_volume() is None:  
         run(["aplay", "-D", "softvol", "-t", "raw", "-f", "S16_LE", "-r", "48000",
              "-c", "2", "--duration=1", "/dev/zero"], 6)
     return get_volume()
@@ -325,6 +321,7 @@ def list_wifi():
         old = best.get(f[1])
         if old is None or n["use"] or (not old["use"] and sig > old["sig"]):
             best[f[1]] = n
+    
     for ssid, extra in _iw_scan_fallback().items():
         if ssid not in best:
             extra["saved"] = ssid in saved
@@ -339,7 +336,7 @@ def wifi_connect_job(ssid, pw, saved, q):
         if pw is None:
             args = ["-w", "30", "con", "up", "id", ssid] if saved else ["-w", "30", "dev", "wifi", "connect", ssid]
         else:
-            nm_run(["con", "delete", "id", ssid], 10)
+            nm_run(["con", "delete", "id", ssid], 10)           
             args = ["-w", "30", "dev", "wifi", "connect", ssid, "password", pw]
         rc, out, err = nm_run(args, 45)
         q.put(("wifi_done", (ssid, rc == 0, nm_error(err or out) if rc else "")))
@@ -352,7 +349,7 @@ class App:
         self.root = root
         root.geometry(f"{root.winfo_screenwidth()}x{root.winfo_screenheight()}+0+0")
         root.attributes("-fullscreen", True)
-        for ms in (300, 1200, 3000):
+        for ms in (300, 1200, 3000):             
             root.after(ms, lambda: root.attributes("-fullscreen", True))
         root.configure(bg=BG)
         root.bind("<Control-q>", lambda e: "break" if self.update_info.get("overlay") else self.quit())
@@ -361,7 +358,7 @@ class App:
         self.cv.bind("<Button-1>", self.on_click)
         self.cv.bind("<B1-Motion>", lambda e: self.drag and self.drag(e))
         self.cv.bind("<ButtonRelease-1>", self.on_release)
-        root.bind_all("<Button-1>", self.touch, add="+")
+        root.bind_all("<Button-1>", self.touch, add="+")               
         root.bind_all("<Key>", self.touch, add="+")
         self.cv.bind("<Button-4>", lambda e: self.wheel(1, e))
         self.cv.bind("<Button-5>", lambda e: self.wheel(-1, e))
@@ -396,21 +393,23 @@ class App:
         self.img_full = self.img_mark = self.img_splash = None
         self.hits, self.sliders, self.last_sec = [], [], -1
         self.osd_text, self.osd_until, self.osd_last = "", 0, ""
+        
         self.av, self.dt, self.now = {}, 0.03, time.time()
         self.last_draw, self.prev_anim, self.need_frames = 0.0, False, False
         self.page_t0, self.main_t0, self.mode_key, self.mode_t0 = -9.0, 0.0, "0", -9.0
         self.scroll_to_end, self.hold, self.kb_letters = False, None, []
         self.hint_idx, self.hint_prev, self.hint_t0, self.hint_seen = None, None, -9.0, 0.0
+        
         self.clock_tab = 0
         self.sw_run, self.sw_t0, self.sw_acc, self.sw_laps = False, 0.0, 0.0, []
         self.tm_set, self.tm_total, self.tm_state, self.tm_end, self.tm_left = 300, 300, "idle", 0.0, 0.0
         self.alarms, self.alarm_dirty, self.alarm_last = self.load_alarms(), False, {}
         self.alarm_sel = 0 if self.alarms else None
         self.ring, self.ring_ev, self.snooze_until = None, None, 0.0
-        self.battery, self.net, self.net_t, self.tbox_text = None, "none", 0.0, "00:00"
+        self.battery, self.net, self.net_t, self.tbox_text = None, "none", 0.0, "00:00"   
         self.edit_field, self.location = "name", self.load_location()
         st = self.read_settings()
-        self.speak_on = bool(st.get("vorlesen", True))
+        self.speak_on = bool(st.get("vorlesen", True))                  
         self.standby_on = bool(st.get("standby_on", True))
         self.standby_min = st.get("standby_min") if st.get("standby_min") in STANDBY_OPTS else 5
         self.sleeping, self.last_input = False, time.time()
@@ -419,7 +418,7 @@ class App:
         self.update_info = {"busy": False, "latest": "", "msg": f"Version {VERSION}",
                             "avail": False, "overlay": False, "progress": 0}
         self.sub_modes = {}
-        self.saver = st.get("saver") if st.get("saver") in ("eyes", "clock") else "eyes"
+        self.saver = st.get("saver") if st.get("saver") in ("eyes", "clock") else "eyes"   
         self.side_open, self.mode_menu, self.hdr = False, False, (0, 0, 0)
         self.entry = tk.Entry(root, bg=CARD2, fg=TEXT, insertbackground=ACCENT, relief="flat",
                               highlightthickness=0, bd=0)
@@ -440,10 +439,11 @@ class App:
             self.raven.user_name = self.user_name
             if self.read_settings().get("mode") in raven_core.MODES:
                 self.raven.mode = self.read_settings()["mode"]
-            self.raven.command_hook = self.raven_command
+            self.raven.command_hook = self.raven_command          
             self.raven.start()
         self.tick()
 
+    
     def init_gpio(self):
         if not GPIO_OK:
             return
@@ -518,6 +518,7 @@ class App:
             self.cmds[kind] = cmd
         self.ev.set()
 
+    
     def toast(self, text):
         self.osd_text, self.osd_last, self.osd_until, self.dirty = text, text, time.time() + 1.6, True
 
@@ -555,7 +556,7 @@ class App:
             self.toast(d)
         elif kind == "loc_ok":
             self.set_location(*d)
-        elif kind == "cmd":
+        elif kind == "cmd":                               
             act, box = d
             try:
                 box.put(self.do_command(act))
@@ -599,6 +600,7 @@ class App:
                 self.root.grab_release()
             except tk.TclError:
                 pass
+            
             self.cleanup()
             self.root.after(350, self.root.destroy)
         elif kind == "update_failed":
@@ -610,6 +612,7 @@ class App:
         self.dirty = True
 
     def toggle_mute(self):
+        
         self.muted = not self.muted
         if self.raven:
             self.raven.muted = self.muted
@@ -628,7 +631,7 @@ class App:
         self.page, self.dirty = i, True
         self.confirm_until = 0.0
         if i == 2:
-            self.chat_T, self.scroll_to_end = -1.0, False
+            self.chat_T, self.scroll_to_end = -1.0, False     
         if i != 2:
             self.root.focus_set()
 
@@ -641,7 +644,7 @@ class App:
         self.dirty = True
 
     def send_chat(self):
-        if self.busy():
+        if self.busy():                       
             return
         text = self.entry.get().strip()
         if not text:
@@ -650,7 +653,7 @@ class App:
             self.toast("RavenAI ist nicht verfügbar")
         elif self.raven.submit(text):
             self.entry.delete(0, "end")
-            self.scroll_to_end = True
+            self.scroll_to_end = True                 
         else:
             self.toast("RavenAI ist beschäftigt")
         self.dirty = True
@@ -753,7 +756,7 @@ class App:
         self.location = ort
         self.write_settings(ort=ort)
         if self.raven:
-            self.raven.weather_cache = (0.0, "")
+            self.raven.weather_cache = (0.0, "")          
         self.toast(msg)
 
     def type_key(self, ch):
@@ -791,7 +794,7 @@ class App:
         if GPIO_OK:
             try:
                 if self.pin_ok["mic"]:
-                    GPIO.output(MIC_LED, GPIO.HIGH)
+                    GPIO.output(MIC_LED, GPIO.HIGH)  
                 GPIO.cleanup([VOL_A, VOL_B, BRI_A, BRI_B, SW3])
             except Exception:
                 pass
@@ -801,7 +804,7 @@ class App:
         self.root.destroy()
 
     def shutdown(self):
-        if time.time() > self.confirm_until:
+        if time.time() > self.confirm_until:      
             self.confirm_until, self.dirty = time.time() + 4, True
             return
         self.toast("Fährt herunter …")
@@ -826,7 +829,7 @@ class App:
                         fn(e)
                         return
             return
-        if self.sleeping:                                 # erster Druck weckt nur auf
+        if self.sleeping:                                 
             self.wake()
             return
         for x1, y1, x2, y2, fn in self.hits:
@@ -839,7 +842,7 @@ class App:
                 fn(e)
                 return
 
-    # ---------- Hauptschleife ----------
+    
     def tick(self):
         if self.cv.winfo_width() < 100:
             self.root.after(50, self.tick)
@@ -857,11 +860,11 @@ class App:
         if self.osd_text and now > self.osd_until:
             self.osd_text, self.dirty = "", True
         self.check_timers(now)
-        if now - self.net_t > 5:                          # Netzwerkstatus alle 5 s pruefen
+        if now - self.net_t > 5:                          
             self.net_t, ns = now, net_state()
             if ns != self.net:
                 self.net, self.dirty = ns, True
-        if self.hold and now >= self.hold[1]:             # Taste gedrueckt halten: Wert wiederholt aendern
+        if self.hold and now >= self.hold[1]:             
             self.hold[0]()
             self.hold[1], self.hold[2], self.dirty = now + (0.11 if self.hold[2] < 8 else 0.06), self.hold[2] + 1, True
         if (self.phase == "main" and self.page == 0 and self.clock_tab == 0
@@ -869,9 +872,9 @@ class App:
             self.dirty = True
         rs = self.raven.state if self.raven else "idle"
         if self.raven:
-            self.raven.muted = self.muted or bool(self.ring)   # Alarmton nicht als Sprache erkennen
-            self.raven.speak_enabled = self.speak_on           # Einstellung "Antworten vorlesen"
-        if rs in ("listening", "thinking", "speaking"):        # Raven ist aktiv: kein Stand-by, ggf. aufwecken
+            self.raven.muted = self.muted or bool(self.ring)   
+            self.raven.speak_enabled = self.speak_on           
+        if rs in ("listening", "thinking", "speaking"):        
             self.touch()
             if self.sleeping:
                 self.wake()
@@ -889,12 +892,12 @@ class App:
         if self.phase == "splash" or self.dirty or int(now) != self.last_sec:
             self.last_sec = int(now)
             self.redraw(now)
-            if self.need_frames:                          # Animation laeuft: naechstes Bild sofort planen
+            if self.need_frames:                          
                 self.dirty = True
         voice = anim and self.raven.source == "voice"
         asleep = self.sleeping and self.av.get("sleep", 0.0) > 0.999
         if asleep and self.saver == "eyes":
-            self.dirty = True                              # Stand-by: ruhige Animation mit wenigen Bildern
+            self.dirty = True                              
         if self.need_frames or self.phase == "splash":
             delay = ANIM_MS
         elif asleep:
@@ -905,7 +908,7 @@ class App:
 
     def redraw(self, now):
         self.dirty = False
-        self.dt = max(0.001, min(0.08, now - self.last_draw)) if self.prev_anim else 0.03   # robust gegen Zeitspruenge
+        self.dt = max(0.001, min(0.08, now - self.last_draw)) if self.prev_anim else 0.03   
         self.last_draw, self.now, self.need_frames = now, now, False
         self.cv.fade = 1.0
         w, h = self.cv.winfo_width(), self.cv.winfo_height()
@@ -932,7 +935,7 @@ class App:
             self.draw_update_overlay()
         self.prev_anim = self.need_frames
 
-    # ---------- Zeichenhilfen ----------
+    
     def f(self, n, bold=True, mono=False):
         fam = "DejaVu Sans Mono" if mono else "DejaVu Sans"
         return (fam, -max(9, int(n * self.u)), "bold" if bold else "normal")
@@ -951,7 +954,7 @@ class App:
         self.img_full = self.img_mark = self.img_splash = None
         if not LOGO.is_file():
             return
-        # Pillow liefert eine passend skalierte Version; Tk kann PNG auch ohne Pillow laden.
+        
         if Image and ImageTk:
             try:
                 source = Image.open(LOGO).convert("RGBA")
@@ -1003,6 +1006,10 @@ class App:
             self.scroll_to_end = False
             self.chat_off, self.dirty = max(0.0, self.chat_off + d * 70 * self.u), True
         elif self.page == 3 and self.gear_max_off > 0:
+            if e is not None:
+                x1, y1, x2, y2 = getattr(self, "gear_view", (0, 0, self.w, self.h))
+                if not (x1 <= e.x <= x2 and y1 <= e.y <= y2):
+                    return
             self.gear_off = max(0.0, min(self.gear_max_off, self.gear_off - d * 56 * self.u))
             self.dirty = True
 
@@ -1092,7 +1099,7 @@ class App:
             r = s * 0.5
             cv.create_oval(cx - r, cy - s * 0.95, cx + r, cy + s * 0.05, outline=col, width=w, tags="dyn")
             line(cx - r * 0.85, cy - s * 0.2, cx, cy + s * 1.0, cx + r * 0.85, cy - s * 0.2)
-        else:  # power
+        else:  
             arc(cx - s * 0.9, cy - s * 0.9, cx + s * 0.9, cy + s * 0.9, 115, 310)
             line(cx, cy - s * 1.0, cx, cy - s * 0.1)
 
@@ -1104,12 +1111,12 @@ class App:
         if fn:
             self.hits.append((x1, y - h / 2, x1 + w, y + h / 2, fn))
 
-    # ---------- Seiten ----------
+    
     def draw_splash(self, now):
         W, H, u = self.w, self.h, self.u
         p = min(1.0, (now - self.t0) / SPLASH_SEC)
         if self.img_splash:
-            # Das Logo bleibt gross genug erkennbar und endet deutlich vor den Systemchecks.
+            
             self.cv.create_image(W / 2, H * 0.27, image=self.img_splash, tags="dyn")
         else:
             self.txt(W / 2, H * 0.27, "PiControl 01", TEXT, 48, True)
@@ -1164,7 +1171,7 @@ class App:
         if active:
             self.tbox_text = self.fmt_hms(self.tm_remaining())
         at = self.ease("tbox", 1.0 if active else 0.0, 14.0, 0.0)
-        if at > 0.02:                                     # laufender Timer: farbige Box neben der Uhrzeit
+        if at > 0.02:                                     
             tx, run, text = x1 + 28 * u + 82 * u, self.tm_state == "run", self.tbox_text
             bw, bxh = (50 + len(text) * 13) * u, bh - 14 * u
             fill, fg = (ACCENT, "white") if run else (AMBER, BG)
@@ -1175,14 +1182,14 @@ class App:
             if active:
                 self.hits.append((tx, ym - bxh / 2, tx + bw, ym + bxh / 2,
                                   lambda e: (self.goto(0), self.set_tab(2))))
-        nx = x2 - 40 * u                                  # rechts: Akku + Netzwerk
+        nx = x2 - 40 * u                                  
         self.icon({"lan": "lan", "wifi": "wifi"}.get(self.net, "nonet"), nx, ym, 11 * u,
                   TEXT if self.net != "none" else DIM, RAIL)
         bx2, bwid, bht = nx - 36 * u, 40 * u, 20 * u
         bx1, by1 = bx2 - bwid, ym - bht / 2
         self.rrect(bx1, by1, bx2, by1 + bht, 5 * u, fill="", outline=DIM if self.battery is None else TEXT, width=2)
         self.rrect(bx2 + 2 * u, ym - 5 * u, bx2 + 6 * u, ym + 5 * u, 2 * u, fill=DIM)
-        if self.battery is None:                          # Platzhalter, bis der Akku verbaut ist
+        if self.battery is None:                          
             self.txt(bx1 - 10 * u, ym, "--%", DIM, 16, False, "e")
         else:
             pct = max(0, min(100, self.battery))
@@ -1193,23 +1200,32 @@ class App:
             self.txt(bx1 - 10 * u, ym, f"{pct}%", col, 16, False, "e")
 
     def draw_saver_clock(self, a):
-        """Bildschirmschoner-Uhr: nur die Uhrzeit ueber das ganze Display."""
+        """Draw the clock in the exact center of the screen."""
         if a < 0.01:
             return
         cv, W, H, dt = self.cv, self.w, self.h, datetime.now()
         cv.fade, cv.fade_to = a, BG
-        size = int(min(W * 0.24, H * 0.36))
-        sec = int(size * 0.45)                 # Sekunden bleiben bewusst kleiner
-        gap = max(24, int(size * 0.22))        # klarer Abstand zwischen Minuten und Sekunden
-        main_width = size * 3.0                # fuenf Monospace-Zeichen: ca. 3 Zeichenbreiten
-        total_width = main_width + gap + sec * 1.1
+        size = max(24, int(min(W * 0.24, H * 0.36)))
+        sec = max(16, int(size * 0.45))
+        gap = max(24, int(size * 0.22))
+        if not hasattr(self, "saver_main_font"):
+            self.saver_main_font = tkfont.Font(root=self.root, family="DejaVu Sans Mono", size=-size, weight="bold")
+            self.saver_sec_font = tkfont.Font(root=self.root, family="DejaVu Sans Mono", size=-sec, weight="bold")
+        else:
+            self.saver_main_font.configure(size=-size)
+            self.saver_sec_font.configure(size=-sec)
+        main_font, sec_font = self.saver_main_font, self.saver_sec_font
+        main_width = main_font.measure(dt.strftime("%H:%M"))
+        sec_width = sec_font.measure(dt.strftime("%S"))
+        total_width = main_width + gap + sec_width
         left = (W - total_width) / 2
-        baseline = H * 0.5 + size * 0.34
-        # Beide Texte verwenden denselben unteren Anker: identische Grundlinie.
-        cv.create_text(left, baseline, text=dt.strftime("%H:%M"), anchor="sw", fill=TEXT, tags="dyn",
-                       font=("DejaVu Sans Mono", -size, "bold"))
-        cv.create_text(left + main_width + gap, baseline, text=dt.strftime("%S"), anchor="sw",
-                       fill=ACCENT, tags="dyn", font=("DejaVu Sans Mono", -sec, "bold"))
+        main_top = (H - main_font.metrics("linespace")) / 2
+        main_base = main_top + main_font.metrics("ascent")
+        sec_base = main_base
+        cv.create_text(left, main_base, text=dt.strftime("%H:%M"), anchor="sw", fill=TEXT, tags="dyn",
+                       font=main_font)
+        cv.create_text(left + main_width + gap, sec_base, text=dt.strftime("%S"), anchor="sw",
+                       fill=ACCENT, tags="dyn", font=sec_font)
 
     def draw_eyes(self, a):
         """Stand-by: zwei schlafende Augen ueber den ganzen Bildschirm."""
@@ -1225,15 +1241,15 @@ class App:
             cx, cy = W / 2 + side * W * 0.235, H * 0.52 + math.sin(now * 1.3) * 5 * u
             cv.create_arc(cx - rx, cy - ry, cx + rx, cy + ry, start=200, extent=140, style="arc",
                           outline=col, width=lw, tags="dyn")
-            for deg in (200, 340):                        # runde Enden
+            for deg in (200, 340):                        
                 t = math.radians(deg)
                 ex, ey, r = cx + rx * math.cos(t), cy - ry * math.sin(t), lw / 2
                 cv.create_oval(ex - r, ey - r, ex + r, ey + r, fill=col, outline="", tags="dyn")
-            for deg in (228, 255, 285, 312):              # Wimpern
+            for deg in (228, 255, 285, 312):              
                 t, L = math.radians(deg), rx * 0.2
                 cv.create_line(cx + rx * math.cos(t), cy - ry * math.sin(t), cx + (rx + L) * math.cos(t),
                                cy - (ry + L) * math.sin(t), fill=col, width=max(4, lw * 0.5), capstyle="round", tags="dyn")
-        for k in range(3):                                # aufsteigende "Z"
+        for k in range(3):                                
             p = (now * 0.3 + k / 3) % 1
             x, y = W * 0.80 + p * W * 0.05 + math.sin(now + k) * 6 * u, H * 0.30 - p * H * 0.16
             self.txt(x, y, "Z" if k else "z", mix(DIM, BG, 1 - math.sin(math.pi * p) * 0.9), int((26 + 26 * p) * 1), True)
@@ -1241,7 +1257,7 @@ class App:
     def draw_main(self):
         W, H, u, cv, now = self.w, self.h, self.u, self.cv, self.now
         intro = ease_out((now - self.main_t0) / 0.6)
-        sp = self.ease("sleep", 1.0 if self.sleeping else 0.0, 7.0, 0.0)    # Stand-by: UI blendet aus, Augen/Uhr ein
+        sp = self.ease("sleep", 1.0 if self.sleeping else 0.0, 7.0, 0.0)    
         if sp > 0.001:
             for attr in WINS:
                 self.hide_win(attr)
@@ -1249,11 +1265,11 @@ class App:
                 (self.draw_eyes if self.saver == "eyes" else self.draw_saver_clock)((sp - 0.5) * 2)
                 return
             intro = min(intro, 1 - sp * 2)
-        if intro < 1:                                     # Uebergang vom Bootscreen
+        if intro < 1:                                     
             cv.fade, cv.fade_to, self.need_frames = intro, BG, True
         pad, rw = int(min(W, H) * 0.025), max(84, int(min(W, H) * 0.16))
         bar_h = 46 * u
-        top = pad + bar_h + 10 * u                        # Taskleiste oben; Menue und Panel beginnen darunter
+        top = pad + bar_h + 10 * u                        
         self.draw_taskbar(pad, pad, W - pad, bar_h)
         self.rrect(pad, top, pad + rw, H - pad, 30 * u, fill=RAIL, outline=LINE, width=1)
         y0 = top + 16 * u
@@ -1261,7 +1277,7 @@ class App:
             self.cv.create_image(pad + rw / 2, y0 + self.img_mark.height() / 2, image=self.img_mark, tags="dyn")
             y0 += self.img_mark.height() + 16 * u
         slot = (H - pad - y0 - 6 * u) / 5
-        npos = self.ease("nav", float(self.page), 13.0, float(self.page))   # Markierung gleitet zwischen den Seiten
+        npos = self.ease("nav", float(self.page), 13.0, float(self.page))   
         hbg, hy = mix(ACCENT, RAIL, 0.84), y0 + slot * (npos + 0.5)
         self.rrect(pad + 10 * u, hy - slot * 0.42, pad + rw - 10 * u, hy + slot * 0.42, 24 * u, fill=hbg)
         self.rrect(pad + 3 * u, hy - slot * 0.16, pad + 8 * u, hy + slot * 0.16, 3 * u, fill=ACCENT)
@@ -1275,9 +1291,9 @@ class App:
         px1, py1, px2, py2 = pad * 2 + rw, top, W - pad, H - pad
         self.rrect(px1, py1, px2, py2, 30 * u, fill=PANEL, outline=LINE, width=1)
         want_kb = (self.page == 2 and self.kb_visible) or (self.page == 3 and (self.editing_name or self.pw_mode))
-        self.ease("kb", 1.0 if want_kb else 0.0, 15.0, 0.0)        # Tastatur faehrt ein/aus
+        self.ease("kb", 1.0 if want_kb else 0.0, 15.0, 0.0)        
         pt = now - self.page_t0
-        with self.anim_scope(ease_out(pt / 0.3), 16):              # Seitenwechsel: einblenden + hochgleiten
+        with self.anim_scope(ease_out(pt / 0.3), 16):              
             getattr(self, "page_" + PAGES[self.page])(px1, py1, px2, py2)
             if self.page != 2:
                 self.hide_win("entry_win")
@@ -1289,12 +1305,12 @@ class App:
             self.txt(px1 + 38 * u, py1 + 44 * u, TITLES[self.page], TEXT, 24, True, "w")
             self.rrect(px1 + 38 * u, py1 + 68 * u, px1 + 78 * u, py1 + 72 * u, 2 * u, fill=ACCENT)
             self.draw_status(px2 - 38 * u, py1 + 44 * u)
-        if pt < 0.3:                                      # echte Widgets lassen sich nicht ausblenden
+        if pt < 0.3:                                      
             for attr in WINS:
                 self.hide_win(attr)
         cv.fade = 1.0
         ao = self.ease("osd", 1.0 if (self.osd_text and self.page in (2, 3, 4)) else 0.0, 18.0, 0.0)
-        if ao > 0.02:                                     # Hinweise nur in Chat, Optionen, Herunterfahren
+        if ao > 0.02:                                     
             ow, oh, cx = 420 * u, 56 * u, (px1 + px2) / 2
             oy = py1 + 16 * u
             with self.anim_scope(ao, -20):
@@ -1360,14 +1376,14 @@ class App:
     def page_clock(self, px1, py1, px2, py2):
         u = self.u
         cx = (px1 + px2) / 2
-        bx = px1 + 190 * u                                # Reiterleiste rechts neben dem Titel "Uhr"
+        bx = px1 + 190 * u                                
         self.tab_bar(bx, bx + 4 * 124 * u, py1 + 44 * u, CLOCK_TABS, "tab", self.clock_tab, self.set_tab,
                      dots=(False, self.sw_run, self.tm_state != "idle", any(a["on"] for a in self.alarms)))
         ytop, ybot = py1 + 96 * u, py2 - 108 * u
         key = str(self.clock_tab) + (("i" if self.tm_state == "idle" else "a") if self.clock_tab == 2 else "")
-        with self.anim_scope(self.sub_fade("clock", key), 12):                # Reiterwechsel animiert
+        with self.anim_scope(self.sub_fade("clock", key), 12):                
             (self.tab_clock, self.tab_stopwatch, self.tab_timer, self.tab_alarm)[self.clock_tab](px1, ytop, px2, ybot)
-        cw, gap = 190 * u, 18 * u                                             # Lautstaerke / Helligkeit / Mikro
+        cw, gap = 190 * u, 18 * u                                             
         x0, y = cx - (3 * cw + 2 * gap) / 2, py2 - 72 * u
         go = lambda e: self.goto(1)
         self.chip(x0, y, cw, f"{self.volume}%", "speaker", TEXT, go)
@@ -1397,7 +1413,7 @@ class App:
         cv.create_text(sec_x, sec_y, text=dt.strftime("%S"), anchor="sw",
                        fill=ACCENT, tags="dyn", font=sec_font)
         self.txt(cx, cy + size * 0.70, f"{DAYS[dt.weekday()]}, {dt.day}. {MONTHS[dt.month - 1]} {dt.year}", DIM, 28, False)
-        # Tipps: weicher Wechsel (alter Tipp blendet nach oben aus, neuer von unten ein)
+        
         idx = self.hint_index(now)
         if self.hint_idx is None or now - self.hint_seen > 1.5:
             self.hint_idx, self.hint_t0 = idx, -9.0
@@ -1412,7 +1428,7 @@ class App:
         else:
             self.txt(cx, hy, HINTS[idx], base, 20, False)
 
-    # ----- gemeinsame Bedienelemente
+    
     def start_hold(self, fn):
         fn()
         self.hold, self.dirty = [fn, time.time() + 0.45, 0], True
@@ -1446,7 +1462,7 @@ class App:
             if labels:
                 self.txt(x, cy + gy + 44 * u, labels[k], DIM, 15, False)
 
-    # ----- Stoppuhr
+    
     def sw_now(self):
         return self.sw_acc + (time.monotonic() - self.sw_t0 if self.sw_run else 0.0)
 
@@ -1494,7 +1510,7 @@ class App:
         if self.sw_run:
             self.need_frames = True
 
-    # ----- Timer
+    
     def tm_remaining(self):
         if self.tm_state == "run":
             return max(0.0, self.tm_end - time.monotonic())
@@ -1558,7 +1574,7 @@ class App:
         if run:
             self.need_frames = True
 
-    # ----- Wecker
+    
     @staticmethod
     def days_text(days):
         if not any(days):
@@ -1648,10 +1664,10 @@ class App:
         self.pill(ecx - 90 * u, y1 + 304 * u, ecx + 90 * u, y1 + 346 * u, "Löschen", PANEL, ACCENT,
                   self.alarm_delete, outline=ACCENT, size=17)
 
-    # ----- Alarm-/Timer-Ausloesung und Klingeln
+    
     def check_timers(self, now):
         if self.ring:
-            if now - self.ring["t0"] > 90:                # nach 90 s automatisch beenden
+            if now - self.ring["t0"] > 90:                
                 self.stop_ring()
             return
         if self.tm_state == "run" and time.monotonic() >= self.tm_end:
@@ -1672,7 +1688,7 @@ class App:
             stamp = (dt.date(), a["h"], a["m"])
             if 0 <= (dt - due).total_seconds() < 60 and self.alarm_last.get(i) != stamp:
                 self.alarm_last[i] = stamp
-                if not any(a["days"]):                    # einmaliger Wecker schaltet sich danach aus
+                if not any(a["days"]):                    
                     a["on"] = False
                     self.save_alarms()
                 self.start_ring("alarm", "Wecker", f"{a['h']:02d}:{a['m']:02d}")
@@ -1717,7 +1733,7 @@ class App:
 
     def start_ring(self, kind, title, sub):
         self.ring = {"kind": kind, "title": title, "sub": sub, "t0": time.time()}
-        self.sleeping, self.av["sleep"] = False, 0.0        # Klingeln weckt sofort aus dem Stand-by
+        self.sleeping, self.av["sleep"] = False, 0.0        
         self.touch()
         self.ring_ev = ev = threading.Event()
         threading.Thread(target=self.ring_loop, args=(ev,), daemon=True).start()
@@ -1765,7 +1781,7 @@ class App:
         self.txt(x1 + 92 * u, y1 + 46 * u, label, TEXT, 24, True, "w")
         self.txt(x2 - 38 * u, y1 + 46 * u, f"{value}%", ACCENT, 32, True, "e")
         sx1, sx2, sy = x1 + 40 * u, x2 - 40 * u, y2 - 46 * u
-        frac = self.ease("d_" + key, value / 100, 28.0, value / 100)   # Balken laeuft weich mit
+        frac = self.ease("d_" + key, value / 100, 28.0, value / 100)   
         self.rrect(sx1, sy - 8 * u, sx2, sy + 8 * u, 8 * u, fill=PANEL)
         if frac > 0.02:
             self.rrect(sx1, sy - 8 * u, sx1 + (sx2 - sx1) * frac, sy + 8 * u, 8 * u, fill=ACCENT)
@@ -1860,7 +1876,7 @@ class App:
                 if cur:
                     lines.append(cur)
                 cur = word
-                while meas(cur) > maxw and len(cur) > 1:       # sehr lange Wörter trennen
+                while meas(cur) > maxw and len(cur) > 1:       
                     k = len(cur)
                     while k > 1 and meas(cur[:k]) > maxw:
                         k -= 1
@@ -1872,7 +1888,7 @@ class App:
         res = self.wrap_cache[key] = (lines, max(meas(x) for x in lines))
         return res
 
-    # ----- Raven-Sprachbefehle (laufen im GUI-Thread, Raven wartet auf die Antwort)
+    
     def raven_command(self, act):
         box = queue.Queue(1)
         self.q.put(("cmd", (act, box)))
@@ -1908,7 +1924,7 @@ class App:
         if k == "alarm_set":
             h, m, days = a["h"], a["m"], a.get("days") or [False] * 7
             for i, al in enumerate(self.alarms):
-                if (al["h"], al["m"]) == (h, m):          # gleicher Wecker: nur neu einstellen
+                if (al["h"], al["m"]) == (h, m):          
                     al["on"], al["days"] = True, days
                     break
             else:
@@ -1976,10 +1992,10 @@ class App:
             return f"Die Stoppuhr zeigt {sp_dur(t)}." if (self.sw_run or t > 0) else "Die Stoppuhr steht auf null."
         return None
 
-    # ----- Chat-Seitenleiste und Modus-Auswahl
+    
     def chat_reset_view(self):
         self.chat_T, self.chat_off, self.scroll_to_end, self.dirty = -1.0, 0.0, False, True
-        self.page_t0 = time.time()                        # Inhalt blendet beim Chatwechsel weich ein
+        self.page_t0 = time.time()                        
 
     def chat_new(self):
         if self.raven and self.raven.new_chat():
@@ -2093,7 +2109,7 @@ class App:
                 self.txt(x + 30 * u, ry + 24 * u, md["label"], TEXT if ok else DIM, 20, True, "w")
                 self.txt(x + 30 * u, ry + 50 * u, md["desc"] if ok else "Nicht installiert: ollama pull " + md["model"],
                          DIM if ok else AMBER, 14, False, "w")
-        if self.mode_menu and a > 0.5:                    # Antippen waehlt aus, daneben schliesst
+        if self.mode_menu and a > 0.5:                    
             self.hits.insert(0, (0, 0, self.w, self.h, lambda e: setattr(self, "mode_menu", False)))
             for i, key in enumerate(raven_core.MODE_ORDER):
                 ry = y0 + 10 * u + i * rh
@@ -2102,22 +2118,22 @@ class App:
     def page_chat(self, px1, py1, px2, py2):
         u, cv, rv = self.u, self.cv, self.raven
         pad, ih = 30 * u, 58 * u
-        px1 = self.chat_header(px1, py1, px2, py2)       # Seitenleiste + Modus (verschiebt den Chat nach rechts)
+        px1 = self.chat_header(px1, py1, px2, py2)       
         kbf = (py2 - py1) * 0.46
-        ka = self.av.get("kb", 0.0)                       # Tastatur-Animation (0 = weg, 1 = voll da)
+        ka = self.av.get("kb", 0.0)                       
         kb_h = kbf * ka
         iy2 = py2 - pad - (kb_h + 12 * u * ka if ka > 0.01 else 0)
         iy1 = iy2 - ih
         band_top, band_bot = py1 + 84 * u, iy1 - 14 * u
         band_h = band_bot - band_top
 
-        # Eingabezeile
+        
         send_x1, kb_x1 = px2 - pad - ih, px2 - pad - 2 * ih - 10 * u
         self.rrect(px1 + pad, iy1, kb_x1 - 10 * u, iy2, ih / 2, fill=CARD2)
         self.show_win("entry_win", self.entry, px1 + pad + ih * 0.45, iy1 + 10 * u,
                       kb_x1 - 10 * u - (px1 + pad) - ih * 0.9, ih - 20 * u)
         self.rrect(kb_x1, iy1, kb_x1 + ih, iy2, ih / 2, fill=ACCENT_D if self.kb_visible else CARD2)
-        kx, ky = kb_x1 + ih / 2, iy1 + ih / 2                       # Tastatur-Symbol
+        kx, ky = kb_x1 + ih / 2, iy1 + ih / 2                       
         self.rrect(kx - 18 * u, ky - 12 * u, kx + 18 * u, ky + 12 * u, 5 * u, fill="", outline=TEXT, width=2)
         for ry, n in ((-5, 6), (1, 6), (7, 3)):
             for c in range(n):
@@ -2140,7 +2156,7 @@ class App:
         else:
             self.hide_win("kb_win")
 
-        # Nachrichten (nach unten verankert, mit Scrollen)
+        
         log = rv.log[-40:] if rv else []
         welcome = not log
         if welcome:
@@ -2157,14 +2173,14 @@ class App:
         T = sum(b[3] for b in blocks) + gap * (len(blocks) - 1)
         maxoff = max(0.0, T - band_h)
         if self.chat_T >= 0 and T != self.chat_T and not welcome:
-            follow = self.chat_off < 2 * u or self.scroll_to_end      # unten angekommen -> mitscrollen
+            follow = self.chat_off < 2 * u or self.scroll_to_end      
             if self.chat_off > 0 or follow:
                 self.chat_off += T - self.chat_T
             if follow and T > self.chat_T:
                 self.scroll_to_end = True
         self.chat_T = T
         self.chat_off = max(0.0, self.chat_off if self.scroll_to_end else min(self.chat_off, maxoff))
-        if self.scroll_to_end:                                        # sanft ganz ans Ende gleiten
+        if self.scroll_to_end:                                        
             if self.chat_off > 0.5:
                 self.chat_off *= math.exp(-self.dt * 8.0)
                 self.need_frames = True
@@ -2175,7 +2191,7 @@ class App:
         for mine, lines, w, h in reversed(blocks):
             yt, yb = y - h, y
             if yb > band_top and yt < band_bot:
-                vt, vb = max(yt, band_top), min(yb, band_bot)         # sauber am Rand getrennt
+                vt, vb = max(yt, band_top), min(yb, band_bot)         
                 if vb - vt > 16 * u:
                     left = px2 - pad - w if mine else px1 + pad + 58 * u
                     self.rrect(left, vt, left + w, vb, 22 * u, fill=ACCENT if mine else CARD2)
@@ -2213,7 +2229,7 @@ class App:
             ty = band_top + (band_h - th) * (1 - min(1.0, self.chat_off / maxoff))
             self.rrect(px2 - 16 * u, ty, px2 - 11 * u, ty + th, 3 * u, fill=LINE)
         want_j = self.chat_off > 30 * u and not self.scroll_to_end
-        aj = self.ease("jump", 1.0 if want_j else 0.0, 16.0, 0.0)     # Pfeil-Knopf blendet weich ein/aus
+        aj = self.ease("jump", 1.0 if want_j else 0.0, 16.0, 0.0)     
         if aj > 0.02:
             bs = 50 * u
             bx, by = (px1 + px2) / 2 - bs / 2, band_bot - bs - 10 * u
@@ -2274,7 +2290,7 @@ class App:
     def register_gear_scroll(self, x1, y1, x2, y2, content_bottom):
         u = self.u
         view_h = max(1.0, y2 - y1)
-        # content_bottom ist die unverschobene Unterkante des gesamten Inhalts.
+        
         total_h = max(view_h, content_bottom - y1)
         self.gear_max_off = max(0.0, total_h - view_h)
         self.gear_off = max(0.0, min(self.gear_max_off, self.gear_off))
@@ -2290,7 +2306,7 @@ class App:
                 self.gear_off = max(0.0, min(self.gear_max_off, off0 + (y0 - e.y)))
                 self.dirty = True
 
-            # Nach den Hit-Treffern anhaengen, damit Buttons/Schalter zuerst getroffen werden
+            
             self.sliders.append((x1, y1, x2, y2, drag_gear))
 
     def page_gear(self, px1, py1, px2, py2):
@@ -2299,32 +2315,29 @@ class App:
         self.tab_bar(bx, bx + 3 * 124 * u, py1 + 44 * u, SETTINGS_TABS, "stab_bar", self.stab, self.set_stab)
         x1, x2, y1 = px1 + 36 * u, px2 - 36 * u, py1 + 96 * u
         y2 = py2 - 16 * u
+        self.gear_view = (x1, y1, x2, y2)
         kbf, ka = (py2 - py1) * 0.46, self.av.get("kb", 0.0)
         hits_before = len(self.hits)
+        items_before = set(self.cv.find_all())
         with self.anim_scope(self.sub_fade("gear", self.stab), 12):
             content_bottom = (self.settings_profile, self.settings_wlan, self.settings_system)[self.stab](x1, x2, y1, y2)
+        gear_items = [item for item in self.cv.find_all() if item not in items_before]
         if self.gear_off:
             dy = -self.gear_off
-            for item in self.cv.find_withtag("dyn"):
-                if item > 0:
-                    coords = self.cv.coords(item)
-                    if coords and len(coords) >= 2:
-                        # Nur Elemente im Einstellungsbereich unterhalb der Tab-Leiste verschieben
-                        ys = coords[1::2]
-                        if max(ys) >= y1 - 4 * u:
-                            self.cv.move(item, 0, dy)
+            for item in gear_items:
+                self.cv.move(item, 0, dy)
             for idx in range(hits_before, len(self.hits)):
                 hx1, hy1, hx2, hy2, hfn = self.hits[idx]
                 if hy2 >= y1 - 4 * u:
-                    # Trefferbereiche auf den sichtbaren Einstellungsbereich begrenzen.
+                    
                     clipped_y1, clipped_y2 = max(y1, hy1 + dy), min(y2, hy2 + dy)
                     if clipped_y2 > clipped_y1:
                         self.hits[idx] = (hx1, clipped_y1, hx2, clipped_y2, hfn)
                     else:
                         self.hits[idx] = (hx1, -10000, hx2, -9999, hfn)
         self.register_gear_scroll(x1, y1, x2, y2, content_bottom)
-        # Tk-Canvas besitzt keine automatische Bereichsmaske: Hintergrund deckt
-        # alles unterhalb des Scrollfensters ab, damit keine Karte herausragt.
+        
+        
         self.cv.create_rectangle(x1 - 2 * u, y2, x2 + 2 * u, self.h + 2 * u,
                                  fill=BG, outline="", tags="dyn")
         self.cv.create_line(x1, py2, x2, py2, fill=LINE, width=max(1, int(u)), tags="dyn")
@@ -2344,16 +2357,16 @@ class App:
         f, ed = self.edit_field, self.editing_name
         en = self.ease("edit_n", 1.0 if (ed and f == "name") else 0.0, 14.0, 0.0)
         el = self.ease("edit_l", 1.0 if (ed and f == "loc") else 0.0, 14.0, 0.0)
-        with self.anim_scope(1 - el, 0):                  # beim Bearbeiten der anderen Karte ausblenden
+        with self.anim_scope(1 - el, 0):                  
             self.settings_card(x1, x2, y1, "user", "Dein Name", self.user_name, en, "name",
                                "So begrüßt dich die Uhr, und so spricht dich RavenAI an.")
-        y2 = y1 + 170 * u * (1 - el)                      # Standort-Karte rutscht beim Bearbeiten nach oben
+        y2 = y1 + 170 * u * (1 - el)                      
         with self.anim_scope(1 - en, 0):
             self.settings_card(x1, x2, y2, "pin", "Wetter-Standort", self.location, el, "loc",
                                "Dafür fragt RavenAI das Wetter ab. Ausland: „Paris, FR“.")
         return y2 + (176 * u if (ed and f == "loc") else 136 * u)
 
-    # ----- Reiter WLAN
+    
     def wifi_scan(self):
         w = self.wifi
         if w["scan"] or w["busy"]:
@@ -2379,7 +2392,7 @@ class App:
     def wifi_pick(self, n):
         if self.wifi["busy"] or n["use"]:
             return
-        if n["secure"] and not n["saved"]:                # Passwort abfragen
+        if n["secure"] and not n["saved"]:                
             self.wifi_sel, self.pw_mode, self.pw_show, self.active, self.dirty = n["ssid"], True, False, self.pw_entry, True
             self.pw_entry.delete(0, "end")
             self.pw_entry.config(show="•")
@@ -2414,7 +2427,7 @@ class App:
 
     def settings_wlan(self, x1, x2, y1, py2):
         u, w = self.u, self.wifi
-        if self.pw_mode:                                  # Passwort-Eingabe (ersetzt die Liste)
+        if self.pw_mode:                                  
             ch = 170 * u
             self.rrect(x1, y1, x2, y1 + ch, 24 * u, fill=CARD2, outline=LINE, width=1)
             self.txt(x1 + 40 * u, y1 + 34 * u, f"Passwort für {self.wifi_sel[:30]}", TEXT, 22, True, "w")
@@ -2467,7 +2480,7 @@ class App:
                 self.hits.append((x1, y, x2, y + rh, lambda e, n=n: self.wifi_pick(n)))
         return ry + len(nets) * (rh + gap) + 12 * u
 
-    # ----- Reiter System: Vorlesen + Stand-by + Bildschirmschoner + Update-Check
+    
     def set_speak(self):
         self.speak_on, self.dirty = not self.speak_on, True
         self.write_settings(vorlesen=self.speak_on)
@@ -2533,7 +2546,7 @@ class App:
         cx, cy = w / 2, h / 2
         card_w = min(w * 0.82, 820 * u)
         if info.get("error"):
-            # Treffer der Einstellungen verwerfen: nur der Dialog darf reagieren.
+            
             self.hits.clear()
             card_h = min(h * 0.72, 430 * u)
             self.rrect(cx - card_w / 2, cy - card_h / 2, cx + card_w / 2,
@@ -2598,7 +2611,7 @@ class App:
             self.txt(x + cw / 2, y + 48 * u, f"{m} Min", ("white" if on else DIM) if sel else (TEXT if on else DIM), 17)
             if on:
                 self.hits.append((x, y + 16 * u, x + cw, y + 80 * u, lambda e, m=m: self.set_standby_min(m)))
-        y += h + 14 * u                                   # Bildschirmschoner waehlen
+        y += h + 14 * u                                   
         self.rrect(x1, y, x2, y + h, 24 * u, fill=CARD2, outline=LINE, width=1)
         self.txt(x1 + 36 * u, y + 36 * u, "Bildschirmschoner", TEXT, 24, True, "w")
         self.txt(x1 + 36 * u, y + 68 * u, "Wird im Stand-by angezeigt", DIM, 16, False, "w")
@@ -2609,7 +2622,7 @@ class App:
                        outline="" if sel else LINE, width=1)
             self.txt(x + cw2 / 2, y + 48 * u, label, "white" if sel else TEXT, 17)
             self.hits.append((x, y + 16 * u, x + cw2, y + 80 * u, lambda e, key=key: self.set_saver(key)))
-        y += h + 14 * u                                   # Version & GitHub-Update-Check
+        y += h + 14 * u                                   
         up = self.update_info
         card_h = 126 * u
         self.rrect(x1, y, x2, y + card_h, 24 * u, fill=CARD2, outline=LINE, width=1)
@@ -2638,7 +2651,7 @@ class App:
         self.txt(cx, cy + 34 * u, f"Bis bald, {self.user_name}! RavenAI wartet, bis du ihn wieder startest.", DIM, 19, False)
         ask = time.time() < self.confirm_until
         bw, bh, by = 400 * u, 84 * u, cy + 120 * u
-        ac = self.ease("conf", 1.0 if ask else 0.0, 14.0, 0.0)         # Farbe/Breite wechseln weich
+        ac = self.ease("conf", 1.0 if ask else 0.0, 14.0, 0.0)         
         bw *= 1 + 0.1 * ac
         self.rrect(cx - bw / 2, by - bh / 2, cx + bw / 2, by + bh / 2, bh / 2, fill=mix(CARD2, ACCENT, ac),
                    outline=ACCENT, width=2)

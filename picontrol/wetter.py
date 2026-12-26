@@ -11,7 +11,7 @@ import requests
 MODELL = "qwen2.5:1.5b"
 WOHNORT = "Wünnewil"
 LAND = "CH"
-SETTINGS = Path(__file__).resolve().parent / "settings.json"   # Schluessel "ort" (vom GUI gesetzt)
+SETTINGS = Path(__file__).resolve().parent / "settings.json"   
 
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 WEATHER_URL = "https://api.open-meteo.com/v1/forecast"

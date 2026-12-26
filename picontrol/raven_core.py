@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+
 """Raven - lokaler Sprachassistent fuer PiControl 01.
 
 Ablauf: Mikrofon -> Sprache erkennen (faster-whisper) -> 'Raven' / 'Hey Raven'
@@ -20,28 +20,28 @@ import threading
 import time
 from pathlib import Path
 
-# ---------- Einstellungen ----------
-CAPTURE_DEV = "plughw:2,0"          # Mikrofon-Karte (siehe 'arecord -l')
-MIC_CHANNEL = 0                      # 0 = links (SEL an GND), 1 = rechts
-WHISPER_MODEL = "base"               # tiny = schneller, small = genauer
+
+CAPTURE_DEV = "plughw:2,0"          
+MIC_CHANNEL = 0                      
+WHISPER_MODEL = "base"               
 LANGUAGE = "de"
-WHISPER_THREADS = 2                   # Rest der CPU bleibt fuer Ollama
-DEBUG = True                         # schreibt erkannte Saetze ins Log (journalctl)
+WHISPER_THREADS = 2                   
+DEBUG = True                         
 OLLAMA_URL = "http://localhost:11434/api/chat"
 OLLAMA_MODEL = "gemma2:2b"
-BASE = Path(__file__).resolve().parent               # z. B. /home/fabio/PiControl
-sys.path.insert(0, str(BASE))                        # damit wetter.py gefunden wird
+BASE = Path(__file__).resolve().parent               
+sys.path.insert(0, str(BASE))                        
 _venv_piper = BASE / "venv" / "bin" / "piper"
 PIPER_BIN = str(_venv_piper if _venv_piper.exists() else Path(sys.executable).parent / "piper")
 PIPER_VOICE = str(BASE / "voices" / "de_DE-thorsten-medium.onnx")
-SPEAK_TYPED = True                                   # getippte Fragen auch vorlesen
+SPEAK_TYPED = True                                   
 WEATHER_WORDS = ("wetter", "temperatur", "regnet", "regen", "schneit", "schnee", "sonnig",
                  "wie warm", "wie kalt", "windig", "gewitter")
 WEATHER_PROMPT = (" Beantworte Wetterfragen ausschliesslich mit den uebergebenen Wetterdaten. "
                   "Nenne Ort und Ortszeit, erfinde keine Messwerte und gib keine Vorhersage ab.")
 WAKE_NAME = "raven"
-DEVELOPER = "Fabio"                    # wird bei Fragen nach dem Entwickler genannt
-FULL_NAME = "RavenAI"                  # voller Name (im GUI sichtbar); er selbst sagt "Raven"
+DEVELOPER = "Fabio"                    
+FULL_NAME = "RavenAI"                  
 PROJECT_INFO = (
     "PiControl ist ein smarter Desktop-Assistent mit einer selbst gezeichneten Platine, einem selbst "
     "designten Gehäuse, Touch-Display und Drehreglern. Das Herzstück ist ein Raspberry Pi 5, auf dem ein "
@@ -58,7 +58,7 @@ SYSTEM_PROMPT = (
     "denn deine Antwort wird laut vorgelesen."
 )
 
-# Antwortlaenge je nach Frage: 0 = kurz, 1 = normal, 2 = ausfuehrlich
+
 LENGTH_HINTS = {
     0: " Antworte kurz in ein bis zwei Saetzen.",
     1: " Antworte in drei bis fuenf Saetzen.",
@@ -74,17 +74,17 @@ MODEL_FAMILIES = {"gemma": "Gemma von Google", "qwen": "Qwen von Alibaba", "gran
                   "llama": "Llama von Meta", "phi": "Phi von Microsoft", "mistral": "Mistral", "deepseek": "DeepSeek"}
 
 
-CHATS_FILE = BASE / "chats.json.gz"      # die letzten Chats, gz-komprimiert (wenige KB)
+CHATS_FILE = BASE / "chats.json.gz"      
 MAX_CHATS = 5
-KEEP_ALIVE = -1                          # Modell bleibt im RAM, bis es gewechselt wird
-# Drei unterschiedlich starke Modelle (alle ohne Thinking). Vorher laden:
-#   ollama pull qwen2.5:1.5b   |   ollama pull gemma2:2b   |   ollama pull llama3.2:3b
+KEEP_ALIVE = -1                          
+
+
 MODES = {
     "flash": {"label": "Flash", "model": "qwen2.5:1.5b", "ctx": 2048, "desc": "Am schnellsten · Qwen2.5:1.5b"},
     "advanced": {"label": "Advanced", "model": OLLAMA_MODEL, "ctx": 2048, "desc": "Ausgewogen · Gemma2:2b"},
     "pro": {"label": "Pro", "model": "qwen3.5:2b", "ctx": 2048, "desc": "Am stärksten · Qwen3.5:2b"},}
 MODE_ORDER = ("flash", "advanced", "pro")
-DEFAULT_MODE = "advanced"                # Standard: wird beim Start sofort in den RAM geladen
+DEFAULT_MODE = "advanced"                
 
 
 def model_info(model=None):
@@ -144,7 +144,7 @@ def parse_duration(t):
         mult = 3600 if u.startswith(("st", "h")) else 60 if u.startswith("m") else 1
         hours, mins = hours or mult == 3600, mins or mult == 60
         total += float(m.group(1).replace(",", ".")) * mult
-    if hours and not mins:                       # '1 Stunde 30' = 1 Stunde 30 Minuten
+    if hours and not mins:                       
         r = re.search(r"\d+\s*(?:stunden?|std|h)\s+(?:und\s+)?(\d+)\b(?!\s*(?:stunden?|std|h|minuten?|min|sekunden?|sek|s|uhr))", t)
         if r:
             total += int(r.group(1)) * 60
@@ -286,25 +286,25 @@ class Raven(threading.Thread):
         self.proc = None
         self.stopped = False
         self.resp = None
-        self.user_name = ""          # vom GUI gesetzt
-        self.log = []                 # Chatverlauf fuer das GUI
-        self.source = "voice"         # voice oder text
+        self.user_name = ""          
+        self.log = []                 
+        self.source = "voice"         
         self.weather_cache = (0.0, "")
-        self.speak_enabled = True                      # GUI-Schalter: Antworten vorlesen
-        self.boost = 1.0              # erhoeht die Schwelle bei Dauergeraeusch
+        self.speak_enabled = True                      
+        self.boost = 1.0              
         self.mode, self.installed, self.requests = DEFAULT_MODE, set(), None
-        self.command_hook = None      # vom GUI gesetzt: fuehrt Timer-/Wecker-Befehle aus
+        self.command_hook = None      
         self.chat_lock = threading.Lock()
         self.chats = self.load_chats()
-        self._start_chat()            # bei jedem Start ein neuer, leerer Chat
+        self._start_chat()            
 
-    # ---------- Steuerung ----------
+    
     def cancel(self):
         self.cancel_flag.set()
         r = self.resp
         if r is not None:
             try:
-                r.close()                  # unterbricht das Warten auf das Sprachmodell
+                r.close()                  
             except Exception:
                 pass
         p = self.proc
@@ -320,14 +320,14 @@ class Raven(threading.Thread):
     def speaking(self):
         return self.pending > 0 or time.time() < self.quiet_until
 
-    # ---------- Hauptthread ----------
+    
     def run(self):
         try:
             import numpy as np
             import requests
             from faster_whisper import WhisperModel
             self.np, self.requests = np, requests
-            threading.Thread(target=self.preload, args=(self.mode,), daemon=True).start()   # KI schon jetzt in den RAM laden
+            threading.Thread(target=self.preload, args=(self.mode,), daemon=True).start()   
             self.stt = WhisperModel(WHISPER_MODEL, device="cpu", compute_type="int8",
                                   cpu_threads=WHISPER_THREADS, num_workers=1)
         except Exception as exc:
@@ -366,7 +366,7 @@ class Raven(threading.Thread):
                 self.source = "voice"
                 self.error = ""
                 self.heard, self.answer = "", ""
-                if len(rest) < 4:                      # nur 'Raven' gesagt -> Frage abwarten
+                if len(rest) < 4:                      
                     self.state = "listening"
                     seg = self.segment(wait=7.0)
                     if seg is None:
@@ -388,10 +388,10 @@ class Raven(threading.Thread):
             if self.rec.poll() is None:
                 self.rec.kill()
 
-    # ---------- Aufnahme ----------
+    
     def reader(self, rec, q_out):
         np = self.np
-        size = 1440 * 8                                # 30 ms, 2 Kanaele, 32 Bit
+        size = 1440 * 8                                
         try:
             while True:
                 buf = rec.stdout.read(size)
@@ -399,7 +399,7 @@ class Raven(threading.Thread):
                     raise RuntimeError("Mikrofon-Aufnahme beendet")
                 x = np.frombuffer(buf, dtype=np.int32).reshape(-1, 2)[:, MIC_CHANNEL]
                 x = x.astype(np.float32) / 2147483648.0
-                x = x.reshape(-1, 3).mean(axis=1)      # 48 kHz -> 16 kHz
+                x = x.reshape(-1, 3).mean(axis=1)      
                 x -= x.mean()
                 rms = float(np.sqrt((x * x).mean()))
                 self.level = 0.7 * self.level + 0.3 * min(1.0, rms / 0.03)
@@ -441,7 +441,7 @@ class Raven(threading.Thread):
                 continue
             thr = max(0.004, self.noise * 3.5 * self.boost)
             if not started:
-                # Rauschpegel mitfuehren: schnell nach unten, langsam nach oben
+                
                 self.noise += (rms - self.noise) * (0.03 if rms < thr else 0.002)
                 pre.append(x)
                 loud = loud + 1 if rms > thr else 0
@@ -452,7 +452,7 @@ class Raven(threading.Thread):
             else:
                 voiced.append(x)
                 silence = silence + 1 if rms < thr else 0
-                if silence >= 27 or len(voiced) > 400:      # 0,8 s Stille oder 12 s
+                if silence >= 27 or len(voiced) > 400:      
                     audio = np.concatenate(voiced)
                     if len(audio) >= 8000:
                         return audio
@@ -460,7 +460,7 @@ class Raven(threading.Thread):
                     voiced, started, silence, loud = [], False, 0, 0
         return None
 
-    # ---------- Sprache erkennen ----------
+    
     def transcribe(self, audio):
         np = self.np
         peak = float(np.max(np.abs(audio)))
@@ -475,7 +475,7 @@ class Raven(threading.Thread):
         text = " ".join(s.text.strip() for s in segs).strip()
         if len(text) < 2 or "Untertitel" in text or "Copyright" in text:
             text = ""
-        # Leere Treffer = vermutlich Geraeusch -> Schwelle anheben, echte Sprache senkt sie wieder
+        
         self.boost = min(4.0, self.boost * 1.25) if not text else max(1.0, self.boost * 0.8)
         if DEBUG:
             print(f"[raven] {len(audio) / 16000:.1f}s Audio -> {time.time() - t0:.1f}s: {text!r}", flush=True)
@@ -491,7 +491,7 @@ class Raven(threading.Thread):
             break
         return False, ""
 
-    # ---------- Chats (die letzten MAX_CHATS, gz-komprimiert) ----------
+    
     def load_chats(self):
         try:
             with gzip.open(CHATS_FILE, "rt", encoding="utf-8") as f:
@@ -549,11 +549,11 @@ class Raven(threading.Thread):
         c = next((c for c in self.chats if c["id"] == cid), None)
         if not c:
             return False
-        if not self.cur["log"]:                              # leeren Chat nicht liegen lassen
+        if not self.cur["log"]:                              
             self.chats = [x for x in self.chats if x is not self.cur]
         self.cur, self.log = c, c["log"]
         hist = [{"role": m["role"], "content": m["text"]} for m in c["log"][-4:]]
-        self.history = hist[1:] if hist and hist[0]["role"] == "assistant" else hist   # Gespraech geht weiter
+        self.history = hist[1:] if hist and hist[0]["role"] == "assistant" else hist   
         return True
 
     def delete_chat(self, cid):
@@ -568,7 +568,7 @@ class Raven(threading.Thread):
         self.save_chats(touch=False)
         return True
 
-    # ---------- Modelle (Flash / Advanced / Pro) ----------
+    
     def cur_mode(self):
         return MODES.get(self.mode, MODES[DEFAULT_MODE])
 
@@ -648,7 +648,7 @@ class Raven(threading.Thread):
             self.preload(key)
         threading.Thread(target=job, daemon=True).start()
 
-    # ---------- KI-Antwort ----------
+    
     def self_answer(self, text):
         """Feste Antworten auf Fragen zu Raven selbst (zuverlaessiger als das Sprachmodell)."""
         t = text.lower()
@@ -704,9 +704,9 @@ class Raven(threading.Thread):
 
     def weather_text(self):
         ts, txt = self.weather_cache
-        if txt and time.time() - ts < 600:             # 10 Minuten zwischenspeichern
+        if txt and time.time() - ts < 600:             
             return txt
-        import wetter                                  # wetter.py im selben Ordner
+        import wetter                                  
         st = wetter.standort_suchen()
         data = wetter.wetter_abrufen(st["latitude"], st["longitude"])
         txt = wetter.wetterdaten_erstellen(st, data)
@@ -733,7 +733,7 @@ class Raven(threading.Thread):
         try:
             self._ask(question, speak)
         finally:
-            self.save_chats()                       # Chat nach jeder Antwort sichern
+            self.save_chats()                       
 
     def run_command(self, text):
         act = parse_command(text)
@@ -763,9 +763,9 @@ class Raven(threading.Thread):
         mode = self.cur_mode()
         base = self.system_for(mode["model"])
         level = self.length_level(question)
-        if self.mode == "flash":                    # Flash: immer kurz
+        if self.mode == "flash":                    
             level = 0
-        elif self.mode == "pro":                    # Pro: etwas ausfuehrlicher
+        elif self.mode == "pro":                    
             level = max(1, level)
         content, system = question, base + LENGTH_HINTS[level] + self.name_hint()
         if self.is_weather(question):
@@ -808,7 +808,7 @@ class Raven(threading.Thread):
                         break
                     out(buf[:m.end()])
                     buf = buf[m.end():]
-            if reason == "length":                    # abgeschnittenen Satzrest nicht vorlesen
+            if reason == "length":                    
                 ends = list(re.finditer(r"[.!?]", buf))
                 buf = buf[:ends[-1].end()] if ends else ""
             if buf.strip():
@@ -817,7 +817,7 @@ class Raven(threading.Thread):
                 self.history += [{"role": "user", "content": question},
                                  {"role": "assistant", "content": full}]
         except Exception as exc:
-            if self.cancel_flag.is_set():           # vom Nutzer gestoppt
+            if self.cancel_flag.is_set():           
                 entry["text"] = full or "(abgebrochen)"
                 return
             resp = getattr(exc, "response", None)
@@ -829,9 +829,9 @@ class Raven(threading.Thread):
                 entry["text"] = self.answer = "Ich kann mein Sprachmodell gerade nicht erreichen."
             out(self.answer)
 
-    # ---------- Sprachausgabe ----------
+    
     def say(self, sentence):
-        s = re.sub(r"[*_#`>]+", "", sentence).strip().replace("RavenAI", "Raven A I")  # fuer Piper
+        s = re.sub(r"[*_#`>]+", "", sentence).strip().replace("RavenAI", "Raven A I")  
         if not s or not self.speak_enabled or self.cancel_flag.is_set():
             return
         with self.lock:
