@@ -40,11 +40,28 @@ try:
     import wetter
 except Exception:
     wetter = None
-
-VERSION = "1.0.0"
-GITHUB_REPO = "FabioFasel/picontrol-01"
+try:
+    from . import update_manager
+except Exception:
+    try:
+        import update_manager
+    except Exception:
+        update_manager = None
 
 BASE = Path(__file__).resolve().parent
+VERSION_FILE = BASE / "VERSION"
+
+
+def read_version():
+    try:
+        value = VERSION_FILE.read_text(encoding="utf-8").strip()
+        return value or "unbekannt"
+    except OSError:
+        return "1.0.0"
+
+
+VERSION = read_version()
+GITHUB_REPO = "FabioFasel/PiControl-01"
 LOGO = BASE / "pi_control_logo.png"
 SETTINGS = BASE / "settings.json"
 CARD, MIXER = "sndrpigooglevoi", "PCM"
@@ -227,20 +244,19 @@ def parse_version(v):
 
 
 def check_github_update():
-    """Fragt das neueste Release auf GitHub ab. Gibt (ok, latest_tag, url, msg) zurueck."""
-    url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+    """Vergleicht die installierte Version mit picontrol/VERSION auf GitHub."""
+    url = f"https://raw.githubusercontent.com/{GITHUB_REPO}/main/picontrol/VERSION"
     req = urllib.request.Request(url, headers={"User-Agent": "PiControl-GUI"})
     try:
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        tag = str(data.get("tag_name") or "").strip()
-        if not tag:
-            return False, "", "", "Kein Release-Tag gefunden"
-        if parse_version(tag) > parse_version(VERSION):
-            return True, tag, data.get("html_url", ""), f"Update verfügbar: {tag}"
-        return True, tag, data.get("html_url", ""), "Du bist aktuell"
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            latest = resp.read().decode("utf-8").strip()
+        if not latest:
+            return False, "", "", "GitHub liefert keine Versionsnummer."
+        if parse_version(latest) > parse_version(VERSION):
+            return True, latest, f"https://github.com/{GITHUB_REPO}/tree/main", f"Update verfügbar: {latest}"
+        return True, latest, f"https://github.com/{GITHUB_REPO}/tree/main", "Du bist auf dem neuesten Stand."
     except Exception as exc:
-        return False, "", "", f"Fehler: {str(exc)[:40]}"
+        return False, "", "", f"Update-Prüfung fehlgeschlagen: {str(exc)[:100]}"
 
 
 def _iw_scan_fallback():
@@ -402,7 +418,8 @@ class App:
         self.sleeping, self.last_input = False, time.time()
         self.stab, self.pw_mode, self.wifi_sel, self.pw_show = 0, False, "", False
         self.wifi = {"nets": [], "cur": "", "busy": "", "msg": "", "scan": False, "t": 0.0}
-        self.update_info = {"busy": False, "latest": "", "msg": f"Version {VERSION}", "avail": False}
+        self.update_info = {"busy": False, "latest": "", "msg": f"Version {VERSION}",
+                            "avail": False, "overlay": False, "progress": 0}
         self.sub_modes = {}
         self.saver = st.get("saver") if st.get("saver") in ("eyes", "clock") else "eyes"   # Bildschirmschoner
         self.side_open, self.mode_menu, self.hdr = False, False, (0, 0, 0)
@@ -559,7 +576,29 @@ class App:
         elif kind == "update_result":
             ok, latest, _url, msg = d
             avail = ok and bool(latest) and parse_version(latest) > parse_version(VERSION)
-            self.update_info = {"busy": False, "latest": latest, "msg": msg, "avail": avail}
+            self.update_info.update(busy=False, latest=latest, msg=msg, avail=avail)
+            if not avail:
+                self.update_info["overlay"] = False
+                try:
+                    self.root.grab_release()
+                except tk.TclError:
+                    pass
+        elif kind == "update_progress":
+            message, percent = d
+            self.update_info.update(busy=True, msg=message, progress=percent, overlay=True)
+        elif kind == "update_finished":
+            self.update_info.update(busy=False, overlay=False, progress=100, msg=d)
+            try:
+                self.root.grab_release()
+            except tk.TclError:
+                pass
+            self.toast(d)
+        elif kind == "update_failed":
+            self.update_info.update(busy=False, overlay=False, msg=f"Update fehlgeschlagen: {d}")
+            try:
+                self.root.grab_release()
+            except tk.TclError:
+                pass
         self.dirty = True
 
     def toggle_mute(self):
@@ -773,6 +812,8 @@ class App:
 
     def on_click(self, e):
         self.touch()
+        if self.update_info.get("overlay"):
+            return
         if self.sleeping:                                 # erster Druck weckt nur auf
             self.wake()
             return
@@ -875,6 +916,8 @@ class App:
             self.draw_splash(now)
         else:
             self.draw_main()
+        if self.update_info.get("overlay"):
+            self.draw_update_overlay()
         self.prev_anim = self.need_frames
 
     # ---------- Zeichenhilfen ----------
@@ -2392,15 +2435,60 @@ class App:
         self.touch()
 
     def check_updates(self):
-        if self.update_info["busy"]:
+        if self.update_info.get("busy") or self.update_info.get("overlay"):
             return
-        self.update_info.update(busy=True, msg="Suche auf GitHub …", avail=False)
+        self.update_info.update(busy=True, overlay=True, progress=2,
+                                msg="Suche nach einer neuen Version …", avail=False)
+        try:
+            self.root.grab_set()
+        except tk.TclError:
+            pass
         self.dirty = True
 
         def job():
-            self.q.put(("update_result", check_github_update()))
+            result = check_github_update()
+            self.q.put(("update_result", result))
+            ok, latest, _url, message = result
+            if not ok:
+                self.q.put(("update_failed", message))
+                return
+            if not latest or parse_version(latest) <= parse_version(VERSION):
+                self.q.put(("update_finished", "Du bist auf dem neuesten Stand."))
+                return
+            if update_manager is None:
+                self.q.put(("update_failed", "Das Update-Modul fehlt in picontrol/."))
+                return
+            try:
+                self.q.put(("update_progress", ("Neue Version gefunden. Update wird vorbereitet …", 8)))
+                backup = update_manager.perform_update(
+                    lambda text, percent: self.q.put(("update_progress", (text, percent)))
+                )
+                self.q.put(("update_finished", f"Update fertig. Sicherung: {Path(backup).name}"))
+            except Exception as exc:
+                self.q.put(("update_failed", str(exc)[:350]))
 
-        threading.Thread(target=job, daemon=True).start()
+        threading.Thread(target=job, daemon=True, name="PiControlUpdate").start()
+
+    def draw_update_overlay(self):
+        """Vollbild-Overlay; on_click und Tk-Grab sperren Eingaben im Hintergrund."""
+        cv, w, h, u = self.cv, self.w, self.h, self.u
+        info = self.update_info
+        cv.create_rectangle(0, 0, w, h, fill="#090a10", outline="", tags="dyn")
+        cx, cy = w / 2, h / 2
+        card_w, card_h = min(w * 0.78, 760 * u), 300 * u
+        self.rrect(cx - card_w / 2, cy - card_h / 2, cx + card_w / 2,
+                   cy + card_h / 2, 28 * u, fill=PANEL, outline=ACCENT, width=2)
+        self.txt(cx, cy - 92 * u, "PiControl wird aktualisiert", TEXT, 29, True)
+        self.txt(cx, cy - 42 * u, info.get("msg", "Bitte warten …"), DIM, 17, False)
+        x1, x2 = cx - card_w * 0.36, cx + card_w * 0.36
+        by = cy + 22 * u
+        self.rrect(x1, by, x2, by + 16 * u, 8 * u, fill=LINE, outline="")
+        pct = max(0, min(100, int(info.get("progress", 0))))
+        if pct:
+            self.rrect(x1, by, x1 + (x2 - x1) * pct / 100, by + 16 * u,
+                       8 * u, fill=ACCENT, outline="")
+        self.txt(cx, by + 52 * u, f"{pct} %", TEXT, 19, True)
+        self.txt(cx, cy + 112 * u, "Bitte Raspberry Pi nicht ausschalten.", AMBER, 15, False)
 
     def toggle_row(self, x1, x2, y, label, caption, on, key, fn):
         u, h = self.u, 96 * self.u
@@ -2452,11 +2540,11 @@ class App:
         self.txt(x1 + 36 * u, y + 36 * u, f"Version  {VERSION}", TEXT, 24, True, "w")
         msg_col = ACCENT if up["avail"] else DIM
         self.txt(x1 + 36 * u, y + 68 * u, up["msg"], msg_col, 16, False, "w")
-        bw = 170 * u
+        bw = 250 * u
         self.pill(x2 - 36 * u - bw, y + 26 * u, x2 - 36 * u, y + 70 * u,
-                  "Prüfe …" if up["busy"] else "Suchen",
+                  "Prüfe …" if up["busy"] else "Nach Updates suchen",
                   PANEL, DIM if up["busy"] else TEXT,
-                  None if up["busy"] else self.check_updates, outline=LINE, size=17)
+                  None if up["busy"] else self.check_updates, outline=LINE, size=15)
         return y + h + 16 * u
 
     def set_saver(self, key):
