@@ -127,6 +127,7 @@ def perform_update(progress=None):
         # systemd beendet beim Neustart auch Kindprozesse des GUI-Dienstes.
         shutil.rmtree(temp, ignore_errors=True)
         _report(progress, "Neustart von PiControl wird vorbereitet …", 92)
+        time.sleep(0.5)  # Gibt dem GUI-Hauptthread Zeit, den Status sichtbar zu zeichnen.
         # Der GUI-Dienst laeuft unter demselben Benutzer. sudoers erlaubt nur
         # genau diesen einen systemd-Neustart.
         result = subprocess.run(
