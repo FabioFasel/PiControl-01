@@ -12,9 +12,9 @@ Die vollständige Installations-, Einrichtungs- und Update-Anleitung findest du 
 
 ## Update-Funktion
 
-Unter **Optionen → System** zeigt PiControl die installierte Version an. Über **Nach Updates suchen** wird die Version auf GitHub geprüft. Wenn eine neuere Version vorhanden ist, wird der Programmordner `picontrol/` gesichert und aktualisiert. Währenddessen sperrt ein Vollbild-Overlay die Bedienung. Anschließend wird `picontrol.service` neu gestartet.
+Unter **Optionen → System** zeigt PiControl die installierte Version an. Über **Nach Updates suchen** wird die Version auf GitHub geprüft. Wenn eine neuere Version vorhanden ist, wird der Programmordner `picontrol/` gesichert und aktualisiert. Währenddessen sperrt ein Vollbild-Overlay die Bedienung. Anschließend beendet sich das GUI kontrolliert; systemd startet `picontrol.service` automatisch neu (`Restart=always`).
 
-Persönliche Einstellungen, gespeicherte RavenAI-Chats und lokale Sprachdateien werden beim Update übernommen. Der Update-Mechanismus benötigt die in der Anleitung beschriebene eingeschränkte sudoers-Berechtigung für den Neustart des PiControl-Dienstes.
+Persönliche Einstellungen, gespeicherte RavenAI-Chats und lokale Sprachdateien werden beim Update übernommen. Für den automatischen Neustart ist keine zusätzliche sudoers-Berechtigung erforderlich.
 
 ## Projektstruktur
 
@@ -30,6 +30,6 @@ picontrol/
 
 ## Version
 
-Aktuelle Programmversion: **1.0.2**
+Aktuelle Programmversion: **1.0.3**
 
 Bei einer neuen Veröffentlichung muss `picontrol/VERSION` erhöht und zusammen mit dem Programmcode auf dem Branch `main` veröffentlicht werden.
