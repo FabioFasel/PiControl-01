@@ -1,0 +1,23 @@
+Copyright (c) 2026 Fabio. All rights reserved.
+
+1. SOURCE CODE
+Permission is granted to view, copy, modify, and redistribute the source code
+of PiControl 01, subject to the following conditions:
+
+- Non-Commercial Use Only: Neither the original code nor modified versions may
+  be used, sold, licensed, or distributed for commercial purposes.
+- Attribution & Same Terms: This copyright notice, this license text, and the
+  non-commercial restriction must be included in all copies or substantial
+  portions of the code and any derivative works.
+
+2. LOGOS AND VISUAL BRANDING
+All logos, icons, graphics, and visual branding elements for PiControl 01 and
+RavenAI belong to Fabio.
+
+- Whenever any logo or visual branding element is displayed, kept, or
+  included, it must be explicitly credited as belonging to Fabio Fasel.
+- Using Fabio Fasels logos or branding to promote, endorse, or brand other or
+  commercial projects is not permitted without prior permission from him.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED.
