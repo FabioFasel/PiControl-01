@@ -393,7 +393,7 @@ class App:
         self.phase, self.t0, self.size_drawn, self.dirty = "splash", None, None, True
         self.w = self.h = 0
         self.u = 1.0
-        self.img_full = self.img_mark = None
+        self.img_full = self.img_mark = self.img_splash = None
         self.hits, self.sliders, self.last_sec = [], [], -1
         self.osd_text, self.osd_until, self.osd_last = "", 0, ""
         # Animationen
@@ -590,16 +590,26 @@ class App:
             message, percent = d
             self.update_info.update(busy=True, msg=message, progress=percent, overlay=True)
         elif kind == "update_finished":
-            self.update_info.update(busy=False, overlay=False, progress=100, msg=d)
+            self.update_info.update(busy=False, overlay=False, progress=100, msg=d, error="")
             try:
                 self.root.grab_release()
             except tk.TclError:
                 pass
             self.toast(d)
-        elif kind == "update_failed":
-            self.update_info.update(busy=False, overlay=False, msg=f"Update fehlgeschlagen: {d}")
+        elif kind == "update_installed":
+            self.update_info.update(busy=False, overlay=False, progress=100,
+                                    msg=f"Update installiert. Sicherung: {Path(d).name}", error="")
             try:
                 self.root.grab_release()
+            except tk.TclError:
+                pass
+            # systemd startet den Dienst wegen Restart=always automatisch neu.
+            self.cleanup()
+            self.root.after(350, self.root.destroy)
+        elif kind == "update_failed":
+            self.update_info.update(busy=False, overlay=True, error=str(d), msg="Update fehlgeschlagen")
+            try:
+                self.root.grab_set()
             except tk.TclError:
                 pass
         self.dirty = True
@@ -816,6 +826,11 @@ class App:
     def on_click(self, e):
         self.touch()
         if self.update_info.get("overlay"):
+            if self.update_info.get("error"):
+                for x1, y1, x2, y2, fn in self.hits:
+                    if x1 <= e.x <= x2 and y1 <= e.y <= y2:
+                        fn(e)
+                        return
             return
         if self.sleeping:                                 # erster Druck weckt nur auf
             self.wake()
@@ -939,18 +954,23 @@ class App:
         return self.cv.create_polygon(pts, smooth=True, tags="dyn", **kw)
 
     def load_image(self):
-        self.img_full = self.img_mark = None
-        if not (Image and LOGO.exists()):
+        self.img_full = self.img_mark = self.img_splash = None
+        if not (Image and ImageTk and LOGO.is_file()):
             return
         try:
-            im = Image.open(LOGO).convert("RGB")
-            mark = im.crop((int(im.width * 0.31), int(im.height * 0.159), int(im.width * 0.688), int(im.height * 0.475)))
+            source = Image.open(LOGO).convert("RGBA")
+            splash = source.copy()
+            splash.thumbnail((int(self.w * 0.42), int(self.h * 0.30)), Image.LANCZOS)
+            self.img_splash = ImageTk.PhotoImage(splash)
+            mark = source.crop((int(source.width * 0.31), int(source.height * 0.159),
+                                int(source.width * 0.688), int(source.height * 0.475))).convert("RGB")
             mark = Image.composite(mark, Image.new("RGB", mark.size, RAIL),
                                    mark.convert("L").point(lambda v: min(255, v * 3)))
             mw = int(max(84, min(self.w, self.h) * 0.16) * 0.72)
-            self.img_mark = ImageTk.PhotoImage(mark.resize((max(1, mw), max(1, int(mw * mark.height / mark.width))), Image.LANCZOS))
+            self.img_mark = ImageTk.PhotoImage(mark.resize(
+                (max(1, mw), max(1, int(mw * mark.height / mark.width))), Image.LANCZOS))
         except Exception:
-            self.img_mark = None
+            self.img_mark = self.img_splash = None
 
     def show_win(self, attr, widget, x, y, w, h):
         item = getattr(self, attr)
@@ -1082,7 +1102,11 @@ class App:
     def draw_splash(self, now):
         W, H, u = self.w, self.h, self.u
         p = min(1.0, (now - self.t0) / SPLASH_SEC)
-        self.txt(W / 2, H * 0.35, "PICONTROL 01", TEXT, 56)
+        if self.img_splash:
+            self.cv.create_image(W / 2, H * 0.30, image=self.img_splash, tags="dyn")
+        else:
+            self.txt(W / 2, H * 0.30, "PICONTROL 01", TEXT, 56)
+        self.txt(W / 2, H * 0.50, "PICONTROL 01", TEXT, 30, True)
         n = len(self.checks)
         for i, (name, ok) in enumerate(self.checks[:min(n, int(p * (n + 1)))]):
             y = H * 0.68 + i * 24 * u
@@ -2466,7 +2490,7 @@ class App:
                 backup = update_manager.perform_update(
                     lambda text, percent: self.q.put(("update_progress", (text, percent)))
                 )
-                self.q.put(("update_finished", f"Update fertig. Sicherung: {Path(backup).name}"))
+                self.q.put(("update_installed", str(backup)))
             except Exception as exc:
                 self.q.put(("update_failed", str(exc)[:350]))
 
