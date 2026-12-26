@@ -219,6 +219,27 @@ sudo systemctl daemon-reload
 sudo systemctl restart picontrol.service
 ```
 
+## 9. Update-Funktion im GUI verwenden
+
+Öffne im PiControl-GUI:
+
+1. **Optionen** auswählen.
+2. Den Reiter **System** öffnen.
+3. Die installierte Versionsnummer wird angezeigt.
+4. Auf **Nach Updates suchen** drücken.
+
+Wenn eine neuere Version vorhanden ist, läuft das Update automatisch:
+
+- Das GUI zeigt ein Vollbild-Overlay und sperrt die Bedienung.
+- PiControl lädt das GitHub-Archiv herunter und prüft die Dateien.
+- Der vorhandene Ordner `picontrol/` wird nach `/home/fabio/PiControl/backups/` gesichert.
+- Nur der Ordner `picontrol/` wird durch die neue Version ersetzt.
+- Das GUI beendet sich kontrolliert. systemd startet den Dienst automatisch neu, weil `Restart=always` gesetzt ist.
+
+Währenddessen den Raspberry Pi nicht ausschalten und die Stromversorgung nicht trennen.
+
+Wenn keine neuere Version verfügbar ist, erscheint eine entsprechende Meldung. Bei einem Fehler erscheint ein eigenes Vollbild-Fenster mit der Fehlermeldung. Über **Schliessen** gelangst du zurück. Eine bereits erstellte Sicherung bleibt erhalten.
+
 ## 10. Welche persönlichen Daten bleiben erhalten?
 
 Der Updater aktualisiert nur `/home/fabio/PiControl/picontrol/`. Vor dem Austausch wird eine vollständige Sicherung dieses Ordners erstellt.
@@ -341,14 +362,20 @@ Prüfe die Internetverbindung:
 ping -c 4 github.com
 ```
 
-### Die Update-Neustart-Berechtigung funktioniert nicht
+### PiControl startet nach dem Update nicht automatisch neu
+
+Prüfe, ob im Service `Restart=always` eingetragen ist:
 
 ```bash
-sudo visudo -c
-sudo -l -U fabio
+systemctl cat picontrol.service
 ```
 
-Kontrolliere, ob die Zeile in `/etc/sudoers.d/picontrol-update` den richtigen Benutzernamen und den vollständigen Pfad zu `systemctl` enthält.
+Danach den Dienststatus und das Protokoll prüfen:
+
+```bash
+systemctl status picontrol.service
+journalctl -u picontrol.service -n 100 --no-pager
+```
 
 ### Der Update-Ordner oder das Update-Modul fehlt
 
