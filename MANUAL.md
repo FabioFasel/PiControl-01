@@ -4,9 +4,113 @@ This manual explains how to install, start, update and repair PiControl 01 on a 
 
 The steps use simple English. You can copy the commands into a terminal.
 
-## 1. What you need
+## 1. Hardware: What you need and how to connect it
 
-- A Raspberry Pi with Raspberry Pi OS
+This section explains the hardware used by PiControl 01. Read it before you connect any wires.
+
+### Hardware list
+
+- **Raspberry Pi 5**. The project was built for a Raspberry Pi 5. A 4 GB model can run the control panel, but local AI models need a lot of memory. Smaller models are better on 4 GB. An 8 GB model gives you more memory.
+- **A good USB-C power supply** for the Raspberry Pi 5. Use the official Raspberry Pi 5 power supply or a reliable 5 V / 5 A supply.
+- **A microSD card or SSD**. Use at least 32 GB. An SSD is a good choice when you store AI models on the Pi.
+- **A screen**. A touch screen is useful. Many screens use HDMI for the picture and USB for touch. Some screens use the Raspberry Pi DSI connector. Follow the screen maker's instructions.
+- **Two rotary encoders**. One controls volume and the other controls screen brightness. Each encoder needs two signal pins, usually called A and B, CLK and DT, or S1 and S2.
+- **One push button**. This is the SW3 button. PiControl uses it to mute or unmute the microphone.
+- **One small status LED and one resistor**. The LED is connected to GPIO 26. Use a resistor in series with the LED, for example 330 ohms.
+- **A USB microphone or USB audio adapter with a microphone**. The microphone audio is not connected to a GPIO pin. RavenAI reads it as an ALSA audio device.
+- **A speaker or USB audio output** that works with Raspberry Pi OS.
+- **Cooling for the Raspberry Pi 5**. A fan or active cooler is recommended when you use local AI models.
+- Wires, a case or mounting plate, and suitable connectors.
+
+### Important: GPIO numbers
+
+PiControl uses **BCM GPIO numbers** in its code. The physical header pin number is a different number.
+
+For example, GPIO 17 is physical pin 11. The table below shows both numbers. Use the physical pin number when you count pins on the Raspberry Pi header.
+
+### GPIO connection table
+
+| Part | Signal | BCM GPIO | Physical header pin |
+| --- | --- | ---: | ---: |
+| Volume rotary encoder | A / CLK | 17 | 11 |
+| Volume rotary encoder | B / DT | 27 | 13 |
+| Brightness rotary encoder | A / CLK | 24 | 18 |
+| Brightness rotary encoder | B / DT | 23 | 16 |
+| SW3 mute button | Button signal | 5 | 29 |
+| Microphone status LED | LED signal | 26 | 37 |
+| Both rotary encoders | 3.3 V / VCC | — | 1 |
+| All parts | Ground / GND | — | 6 |
+
+You can use another GND pin if it is easier. All connected parts must share a common ground.
+
+### Connect the rotary encoders
+
+Each rotary encoder has two signal outputs. They may be labelled **A and B**, **CLK and DT**, or **S1 and S2**.
+
+1. Connect the volume encoder's A or CLK output to physical pin **11** (GPIO 17).
+2. Connect the volume encoder's B or DT output to physical pin **13** (GPIO 27).
+3. Connect the brightness encoder's A or CLK output to physical pin **18** (GPIO 24).
+4. Connect the brightness encoder's B or DT output to physical pin **16** (GPIO 23).
+5. Connect the VCC or 3.3 V input of both encoder modules to physical pin **1** (3.3 V).
+6. Connect the GND pin of both encoders to physical pin **6** (GND).
+
+The software turns on the Raspberry Pi's internal pull-up resistors for these signal pins. Do not connect the encoder VCC pins to 5 V. Use 3.3 V only.
+
+Some rotary encoder boards also have a small built-in push switch called **SW**. PiControl does not use that switch. Use the separate SW3 button described below.
+
+### Connect the SW3 button
+
+Use a normal, momentary push button. It should connect only while you press it.
+
+1. Connect one side of the button to physical pin **29** (GPIO 5).
+2. Connect the other side of the button to a GND pin, for example physical pin **6**.
+3. Do not connect this button to 3.3 V or 5 V.
+
+The software uses an internal pull-up resistor. When you press the button, the GPIO input is connected to ground.
+
+### Connect the microphone status LED
+
+GPIO 26 controls the small microphone status LED.
+
+1. Connect physical pin **37** (GPIO 26) to a resistor, for example **330 ohms**.
+2. Connect the other side of the resistor to the LED's long leg (anode, +).
+3. Connect the LED's short leg (cathode, -) to GND.
+
+The current software sets GPIO 26 HIGH when the microphone is not muted and LOW when it is muted. With the connection shown above, the LED is on when the microphone is not muted.
+
+Never connect an LED directly to a GPIO pin without a resistor. If you use a larger LED, LED strip or other device that needs more current, use a suitable transistor or driver circuit. Do not power it directly from the GPIO pin.
+
+### Connect the screen, microphone and speaker
+
+- Connect the screen using the cable type supported by the screen. For a common HDMI touch screen, connect HDMI for the picture and USB for touch.
+- Connect the microphone to USB, or connect it to a supported USB audio adapter.
+- Connect the speaker to a supported audio output. Do not connect a speaker directly to a GPIO pin.
+- RavenAI currently looks for microphone input at ALSA device `plughw:2,0`. The card number can be different on another Pi. Run `arecord -l` to see the available input devices. If needed, change `CAPTURE_DEV` in `picontrol/raven_core.py` to the correct device.
+
+### Build and check the hardware
+
+1. Shut down the Raspberry Pi and unplug its power cable.
+2. Find physical pin 1 on the 40-pin header. It is next to the 3.3 V pin. Check the Raspberry Pi pinout before you connect anything.
+3. Connect the two rotary encoders, the SW3 button and the LED as shown in the table.
+4. Check every wire. Make sure no 3.3 V or 5 V wire can touch a GPIO signal or another pin by mistake.
+5. Connect the screen, microphone and speaker.
+6. Put the Raspberry Pi in a case or mount it safely. Make sure the board can cool down.
+7. Connect the power supply and start Raspberry Pi OS.
+8. Open PiControl. Turn each encoder and check that volume and brightness change. Press SW3 and check that the microphone mute state changes.
+
+### GPIO safety rules
+
+- Always unplug the Pi before changing GPIO wires.
+- Raspberry Pi GPIO pins use **3.3 V**. Never put 5 V on a GPIO pin.
+- Never connect 3.3 V or 5 V directly to GND.
+- Do not connect a motor, relay, speaker or LED strip directly to a GPIO pin.
+- Use a resistor with a normal LED.
+- Check the physical pin number and BCM number before connecting a wire.
+- If your encoder or LED board has different labels, check its own wiring guide before connecting it.
+
+## 3. Software and account requirements
+
+- Raspberry Pi OS installed on the Pi
 - An internet connection
 - A Linux user account
 - The PiControl 01 files from this GitHub repository
@@ -25,7 +129,7 @@ To see your user ID, run:
 id -u
 ```
 
-## 2. Update Raspberry Pi OS
+## 3. Update Raspberry Pi OS
 
 Open a terminal and run:
 
@@ -40,7 +144,7 @@ Install the tools used by this guide:
 sudo apt install -y python3 python3-venv git curl unzip rsync
 ```
 
-## 3. Folder layout
+## 4. Folder layout
 
 PiControl uses this folder:
 
@@ -72,7 +176,7 @@ mkdir -p /home/fabio/PiControl/picontrol
 mkdir -p /home/fabio/PiControl/backups
 ```
 
-## 4. Download the program files
+## 5. Download the program files
 
 Do this for a new installation or when setting up the update tool for the first time.
 
@@ -93,7 +197,7 @@ cp -a /home/fabio/PiControl/picontrol /home/fabio/PiControl/backups/picontrol_be
 
 This manual copy is for the first setup only. For later updates, use the update button in PiControl.
 
-## 5. Create the start file
+## 6. Create the start file
 
 The system service starts this file:
 
@@ -133,7 +237,7 @@ Save the file and make it executable:
 chmod +x /home/fabio/PiControl/picontrol_gui.py
 ```
 
-## 6. Set up Python
+## 7. Set up Python
 
 If `/home/fabio/raven-venv` already works, keep using it.
 
@@ -147,7 +251,7 @@ python3 -m venv /home/fabio/raven-venv
 
 Installing `faster-whisper` can take a long time on a Raspberry Pi. If RavenAI already works, do not install these packages again.
 
-## 7. Start PiControl automatically
+## 8. Start PiControl automatically
 
 Create the system service file:
 
@@ -201,7 +305,7 @@ Show recent log messages:
 journalctl -u picontrol.service -n 100 --no-pager
 ```
 
-## 8. How automatic restart works
+## 9. How automatic restart works
 
 The service file has these lines:
 
@@ -227,7 +331,7 @@ sudo systemctl daemon-reload
 sudo systemctl restart picontrol.service
 ```
 
-## 9. Install updates from PiControl
+## 10. Install updates from PiControl
 
 On the PiControl screen:
 
@@ -248,7 +352,7 @@ Do not turn off the Raspberry Pi or unplug its power during an update.
 
 If there is no new version, PiControl will tell you. If the update fails, it will show an error. The backup is kept.
 
-## 10. Your personal files
+## 11. Your personal files
 
 The update tool keeps these files:
 
@@ -263,28 +367,6 @@ A backup of the old program folder is saved in:
 ```text
 /home/fabio/PiControl/backups/
 ```
-
-## 11. Change the version number
-
-The version number is stored in:
-
-```text
-picontrol/VERSION
-```
-
-To edit it, run this command from the project folder:
-
-```bash
-nano picontrol/VERSION
-```
-
-Use a number such as:
-
-```text
-1.0.6
-```
-
-When you publish a new release, increase this number and upload it with the program files to the `main` branch on GitHub.
 
 ## 12. Useful service commands
 
