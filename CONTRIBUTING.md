@@ -1,5 +1,7 @@
 # Contributing to PiControl 01
 
+Please read and follow the [Code of Conduct](CODE_OF_CONDUCT.md). Everyone is welcome to contribute, and everyone must treat others with respect.
+
 Everyone is welcome to help with PiControl 01. You do not need to be an expert. You can report bugs, suggest ideas, improve the documentation or write code.
 
 The simple rule is: **help the project, respect other people, and do not submit harmful or destructive changes.**
