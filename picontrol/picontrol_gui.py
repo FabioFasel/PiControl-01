@@ -418,7 +418,6 @@ class App:
         self.update_info = {"busy": False, "latest": "", "msg": f"Version {VERSION}",
                             "avail": False, "overlay": False, "progress": 0}
         self.sub_modes = {}
-        self.saver = st.get("saver") if st.get("saver") in ("eyes", "clock") else "eyes"   
         self.side_open, self.mode_menu, self.hdr = False, False, (0, 0, 0)
         self.entry = tk.Entry(root, bg=CARD2, fg=TEXT, insertbackground=ACCENT, relief="flat",
                               highlightthickness=0, bd=0)
@@ -682,6 +681,7 @@ class App:
     def write_settings(self, **extra):
         """Schreibt settings.json, ohne fremde Schluessel zu verlieren."""
         data = self.read_settings()
+        data.pop("saver", None)
         data.update(extra)
         try:
             SETTINGS.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -896,12 +896,10 @@ class App:
                 self.dirty = True
         voice = anim and self.raven.source == "voice"
         asleep = self.sleeping and self.av.get("sleep", 0.0) > 0.999
-        if asleep and self.saver == "eyes":
-            self.dirty = True                              
         if self.need_frames or self.phase == "splash":
             delay = ANIM_MS
         elif asleep:
-            delay = 110 if self.saver == "eyes" else 250
+            delay = 250
         else:
             delay = 66 if voice else (100 if anim else 50)
         self.root.after(delay, self.tick)
@@ -1103,6 +1101,43 @@ class App:
             arc(cx - s * 0.9, cy - s * 0.9, cx + s * 0.9, cy + s * 0.9, 115, 310)
             line(cx, cy - s * 1.0, cx, cy - s * 0.1)
 
+    def nav_icon(self, name, cx, cy, s, col):
+        cv = self.cv
+        width = max(2, int(s * 0.085))
+
+        def line(*points):
+            cv.create_line(*points, fill=col, width=width, capstyle="round",
+                           joinstyle="round", tags="dyn")
+
+        if name == "clock":
+            cv.create_oval(cx - s * 0.82, cy - s * 0.82, cx + s * 0.82, cy + s * 0.82,
+                           outline=col, width=width, tags="dyn")
+            line(cx, cy, cx, cy - s * 0.48)
+            line(cx, cy, cx + s * 0.38, cy + s * 0.22)
+        elif name in ("sliders", "gear"):
+            for i, offset in enumerate((-0.55, 0, 0.55)):
+                yy = cy + offset * s
+                line(cx - s * 0.78, yy, cx + s * 0.78, yy)
+                kx = cx + (-0.25 if i == 0 else 0.32 if i == 1 else -0.05) * s
+                r = s * 0.16
+                cv.create_oval(kx - r, yy - r, kx + r, yy + r,
+                               fill=RAIL, outline=col, width=width, tags="dyn")
+        elif name == "chat":
+            self.rrect(cx - s * 0.82, cy - s * 0.62, cx + s * 0.82, cy + s * 0.48,
+                       s * 0.24, fill="", outline=col, width=width)
+            line(cx - s * 0.42, cy + s * 0.46, cx - s * 0.58, cy + s * 0.84,
+                 cx - s * 0.08, cy + s * 0.48)
+            for offset in (-0.34, 0, 0.34):
+                r = s * 0.055
+                px = cx + offset * s
+                cv.create_oval(px - r, cy - r, px + r, cy + r,
+                               fill=col, outline=col, tags="dyn")
+        elif name == "power":
+            cv.create_arc(cx - s * 0.78, cy - s * 0.78, cx + s * 0.78, cy + s * 0.78,
+                          start=42, extent=276, style="arc", outline=col,
+                          width=width, tags="dyn")
+            line(cx, cy - s * 1.02, cx, cy + s * 0.02)
+
     def chip(self, x1, y, w, text, icon, color, fn=None):
         u, h = self.u, 54 * self.u
         self.rrect(x1, y - h / 2, x1 + w, y + h / 2, h / 2, fill=CARD2, outline=LINE, width=1)
@@ -1200,7 +1235,6 @@ class App:
             self.txt(bx1 - 10 * u, ym, f"{pct}%", col, 16, False, "e")
 
     def draw_saver_clock(self, a):
-        """Draw the clock in the exact center of the screen."""
         if a < 0.01:
             return
         cv, W, H, dt = self.cv, self.w, self.h, datetime.now()
@@ -1215,44 +1249,20 @@ class App:
             self.saver_main_font.configure(size=-size)
             self.saver_sec_font.configure(size=-sec)
         main_font, sec_font = self.saver_main_font, self.saver_sec_font
-        main_width = main_font.measure(dt.strftime("%H:%M"))
-        sec_width = sec_font.measure(dt.strftime("%S"))
-        total_width = main_width + gap + sec_width
-        left = (W - total_width) / 2
-        main_top = (H - main_font.metrics("linespace")) / 2
-        main_base = main_top + main_font.metrics("ascent")
-        sec_base = main_base
-        cv.create_text(left, main_base, text=dt.strftime("%H:%M"), anchor="sw", fill=TEXT, tags="dyn",
-                       font=main_font)
-        cv.create_text(left + main_width + gap, sec_base, text=dt.strftime("%S"), anchor="sw",
-                       fill=ACCENT, tags="dyn", font=sec_font)
-
-    def draw_eyes(self, a):
-        """Stand-by: zwei schlafende Augen ueber den ganzen Bildschirm."""
-        cv, W, H, u, now = self.cv, self.w, self.h, self.u, self.now
-        if a < 0.01:
-            return
-        cv.fade, cv.fade_to = a, BG
-        col = mix(ACCENT, BG, 0.2)
-        rx = W * 0.15
-        ry = rx * 0.5
-        lw = max(8, int(W * 0.011))
-        for side in (-1, 1):
-            cx, cy = W / 2 + side * W * 0.235, H * 0.52 + math.sin(now * 1.3) * 5 * u
-            cv.create_arc(cx - rx, cy - ry, cx + rx, cy + ry, start=200, extent=140, style="arc",
-                          outline=col, width=lw, tags="dyn")
-            for deg in (200, 340):                        
-                t = math.radians(deg)
-                ex, ey, r = cx + rx * math.cos(t), cy - ry * math.sin(t), lw / 2
-                cv.create_oval(ex - r, ey - r, ex + r, ey + r, fill=col, outline="", tags="dyn")
-            for deg in (228, 255, 285, 312):              
-                t, L = math.radians(deg), rx * 0.2
-                cv.create_line(cx + rx * math.cos(t), cy - ry * math.sin(t), cx + (rx + L) * math.cos(t),
-                               cy - (ry + L) * math.sin(t), fill=col, width=max(4, lw * 0.5), capstyle="round", tags="dyn")
-        for k in range(3):                                
-            p = (now * 0.3 + k / 3) % 1
-            x, y = W * 0.80 + p * W * 0.05 + math.sin(now + k) * 6 * u, H * 0.30 - p * H * 0.16
-            self.txt(x, y, "Z" if k else "z", mix(DIM, BG, 1 - math.sin(math.pi * p) * 0.9), int((26 + 26 * p) * 1), True)
+        main_item = cv.create_text(0, 0, text=dt.strftime("%H:%M"), anchor="sw", fill=TEXT, tags="dyn",
+                                   font=main_font)
+        main_box = cv.bbox(main_item)
+        sec_item = cv.create_text(main_box[2] + gap, 0, text=dt.strftime("%S"), anchor="sw", fill=ACCENT,
+                                  tags="dyn", font=sec_font)
+        sec_box = cv.bbox(sec_item)
+        left = min(main_box[0], sec_box[0])
+        top = min(main_box[1], sec_box[1])
+        right = max(main_box[2], sec_box[2])
+        bottom = max(main_box[3], sec_box[3])
+        dx = (W - (right - left)) / 2 - left
+        dy = (H - (bottom - top)) / 2 - top
+        cv.move(main_item, dx, dy)
+        cv.move(sec_item, dx, dy)
 
     def draw_main(self):
         W, H, u, cv, now = self.w, self.h, self.u, self.cv, self.now
@@ -1262,7 +1272,7 @@ class App:
             for attr in WINS:
                 self.hide_win(attr)
             if sp >= 0.5:
-                (self.draw_eyes if self.saver == "eyes" else self.draw_saver_clock)((sp - 0.5) * 2)
+                self.draw_saver_clock((sp - 0.5) * 2)
                 return
             intro = min(intro, 1 - sp * 2)
         if intro < 1:                                     
@@ -1285,7 +1295,7 @@ class App:
             cx, cy = pad + rw / 2, y0 + slot * (i + 0.5)
             near = max(0.0, 1 - abs(i - npos))
             col = mix(DIM, ACCENT, near)
-            self.icon(name, cx, cy - 9 * u, min(rw, slot) * 0.2, col, mix(RAIL, hbg, near))
+            self.nav_icon(name, cx, cy - 9 * u, min(rw, slot) * 0.2, col)
             self.txt(cx, cy + slot * 0.29, LABELS[i], col, 13, near > 0.5)
             self.hits.append((pad, cy - slot / 2, pad + rw, cy + slot / 2, lambda e, i=i: self.goto(i)))
         px1, py1, px2, py2 = pad * 2 + rw, top, W - pad, H - pad
@@ -1310,12 +1320,28 @@ class App:
                 self.hide_win(attr)
         cv.fade = 1.0
         ao = self.ease("osd", 1.0 if (self.osd_text and self.page in (2, 3, 4)) else 0.0, 18.0, 0.0)
-        if ao > 0.02:                                     
-            ow, oh, cx = 420 * u, 56 * u, (px1 + px2) / 2
-            oy = py1 + 16 * u
+        if ao > 0.02:
+            cx = (px1 + px2) / 2
+            available_w = max(160 * u, px2 - px1 - 40 * u)
+            osd_font = tkfont.Font(root=self.root, family="DejaVu Sans",
+                                   size=-max(9, int(20 * u)))
+            text_limit = max(120 * u, available_w - 44 * u)
+            lines, _ = self.wrap(str(self.osd_last), text_limit)
+            line_h = osd_font.metrics("linespace")
+            max_h = max(52 * u, min(220 * u, (py2 - py1) * 0.36))
+            max_lines = max(1, int((max_h - 24 * u) / line_h))
+            if len(lines) > max_lines:
+                lines = lines[:max_lines]
+                lines[-1] = lines[-1].rstrip(" .") + "…"
+            text_w = max((osd_font.measure(line) for line in lines), default=0)
+            bubble_w = min(available_w, max(180 * u, text_w + 44 * u))
+            bubble_h = max(52 * u, len(lines) * line_h + 24 * u)
+            oy = py1 + 12 * u
             with self.anim_scope(ao, -20):
-                self.rrect(cx - ow / 2, oy, cx + ow / 2, oy + oh, 28 * u, fill=CARD2, outline=ACCENT, width=2)
-                self.txt(cx, oy + oh / 2, self.osd_last, TEXT, 22)
+                self.rrect(cx - bubble_w / 2, oy, cx + bubble_w / 2, oy + bubble_h,
+                           bubble_h / 2, fill=CARD2, outline=ACCENT, width=2)
+                cv.create_text(cx, oy + bubble_h / 2, text="\n".join(lines), fill=TEXT,
+                               font=osd_font, justify="center", tags="dyn")
         rv = self.raven
         if rv and rv.state in ("listening", "thinking", "speaking") and rv.source == "voice":
             self.draw_raven()
@@ -2336,11 +2362,14 @@ class App:
                     else:
                         self.hits[idx] = (hx1, -10000, hx2, -9999, hfn)
         self.register_gear_scroll(x1, y1, x2, y2, content_bottom)
-        
-        
-        self.cv.create_rectangle(x1 - 2 * u, y2, x2 + 2 * u, self.h + 2 * u,
-                                 fill=BG, outline="", tags="dyn")
-        self.cv.create_line(x1, py2, x2, py2, fill=LINE, width=max(1, int(u)), tags="dyn")
+        self.cv.create_rectangle(x1 - 2 * u, py1 + 10 * u, x2 + 2 * u, y1,
+                                 fill=PANEL, outline="", tags="dyn")
+        self.cv.create_rectangle(x1 - 2 * u, y2, x2 + 2 * u, py2 - 2 * u,
+                                 fill=PANEL, outline="", tags="dyn")
+        tab_hits = len(self.hits)
+        self.tab_bar(bx, bx + 3 * 124 * u, py1 + 44 * u, SETTINGS_TABS,
+                     "stab_bar", self.stab, self.set_stab)
+        del self.hits[tab_hits:]
         if self.stab != 0 or not self.editing_name:
             self.hide_win("name_win")
         if self.stab != 1 or not self.pw_mode:
@@ -2596,7 +2625,7 @@ class App:
         u = self.u
         y = self.toggle_row(x1, x2, y1, "Antworten vorlesen", "RavenAI liest seine Antworten laut vor.",
                             self.speak_on, "sw_speak", self.set_speak) + 14 * u
-        y = self.toggle_row(x1, x2, y, "Stand-by", "Zeigt schlafende Augen, wenn niemand den Bildschirm benutzt.",
+        y = self.toggle_row(x1, x2, y, "Stand-by", "Shows the clock when the screen is not used.",
                             self.standby_on, "sw_standby", self.set_standby_on) + 14 * u
         h, on = 96 * u, self.standby_on
         self.rrect(x1, y, x2, y + h, 24 * u, fill=CARD2, outline=LINE, width=1)
@@ -2611,18 +2640,7 @@ class App:
             self.txt(x + cw / 2, y + 48 * u, f"{m} Min", ("white" if on else DIM) if sel else (TEXT if on else DIM), 17)
             if on:
                 self.hits.append((x, y + 16 * u, x + cw, y + 80 * u, lambda e, m=m: self.set_standby_min(m)))
-        y += h + 14 * u                                   
-        self.rrect(x1, y, x2, y + h, 24 * u, fill=CARD2, outline=LINE, width=1)
-        self.txt(x1 + 36 * u, y + 36 * u, "Bildschirmschoner", TEXT, 24, True, "w")
-        self.txt(x1 + 36 * u, y + 68 * u, "Wird im Stand-by angezeigt", DIM, 16, False, "w")
-        cw2 = (x2 - 36 * u - cx1 - 10 * u) / 2
-        for k, (key, label) in enumerate((("eyes", "Augen"), ("clock", "Uhr"))):
-            x, sel = cx1 + k * (cw2 + 10 * u), key == self.saver
-            self.rrect(x, y + 26 * u, x + cw2, y + 70 * u, 22 * u, fill=ACCENT if sel else PANEL,
-                       outline="" if sel else LINE, width=1)
-            self.txt(x + cw2 / 2, y + 48 * u, label, "white" if sel else TEXT, 17)
-            self.hits.append((x, y + 16 * u, x + cw2, y + 80 * u, lambda e, key=key: self.set_saver(key)))
-        y += h + 14 * u                                   
+        y += h + 14 * u
         up = self.update_info
         card_h = 126 * u
         self.rrect(x1, y, x2, y + card_h, 24 * u, fill=CARD2, outline=LINE, width=1)
@@ -2638,11 +2656,6 @@ class App:
                             fill=msg_col, width=x2 - x1 - 72 * u, anchor="nw",
                             font=self.f(15, False), tags="dyn")
         return y + card_h + 16 * u
-
-    def set_saver(self, key):
-        self.saver, self.dirty = key, True
-        self.write_settings(saver=key)
-        self.touch()
 
     def page_power(self, px1, py1, px2, py2):
         u, cx, cy = self.u, (px1 + px2) / 2, (py1 + py2) / 2
