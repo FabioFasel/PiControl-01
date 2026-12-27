@@ -20,27 +20,39 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Read current version from picontrol/VERSION
+      - name: Read and validate version
         id: ver
         run: |
-          python3 - <<'EOF'
-          import os, pathlib
-          ver = pathlib.Path("picontrol/VERSION").read_text(encoding="utf-8").strip().lstrip("v")
-          if not ver:
-              raise SystemExit("Version in picontrol/VERSION is empty")
-          prerelease = any(word in ver.lower() for word in ("alpha", "beta", "rc", "dev"))
-          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-              out.write(f"tag=v{ver}\n")
-              out.write(f"prerelease={'true' if prerelease else 'false'}\n")
-          EOF
+          python3 - <<'PY'
+          import os
+          import pathlib
+          import re
 
-      - name: Skip release for alpha and other pre-release builds
-        if: steps.ver.outputs.prerelease == 'true'
-        run: echo "Pre-release version detected. No tag or GitHub release will be created."
+          raw = pathlib.Path("picontrol/VERSION").read_text(encoding="utf-8").strip().lstrip("v")
+          if not raw:
+              raise SystemExit("Version in picontrol/VERSION is empty")
+
+          normalized = re.sub(r"\\s+", "-", raw).replace("_", "-").lower()
+          if not re.fullmatch(r"[0-9]+(?:\\.[0-9]+)*(?:-[a-z0-9]+(?:[.-][a-z0-9]+)*)?", normalized):
+              raise SystemExit(f"Invalid version: {raw}")
+
+          labels = set(re.findall(r"[a-z]+", normalized))
+          prerelease = bool(labels & {"alpha", "beta", "rc", "dev"})
+          skip_release = bool(labels & {"alpha", "dev"})
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"tag=v{normalized}\\n")
+              out.write(f"prerelease={'true' if prerelease else 'false'}\\n")
+              out.write(f"skip_release={'true' if skip_release else 'false'}\\n")
+          PY
+
+      - name: Skip release for alpha and development builds
+        if: steps.ver.outputs.skip_release == 'true'
+        run: echo "Alpha or development version detected. No tag or GitHub release will be created."
 
       - name: Check if tag already exists
         id: tag_check
-        if: steps.ver.outputs.prerelease != 'true'
+        if: steps.ver.outputs.skip_release != 'true'
         run: |
           if git rev-parse "${{ steps.ver.outputs.tag }}" >/dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
@@ -49,7 +61,7 @@ jobs:
           fi
 
       - name: Create and push git tag
-        if: steps.ver.outputs.prerelease != 'true' && steps.tag_check.outputs.exists == 'false'
+        if: steps.ver.outputs.skip_release != 'true' && steps.tag_check.outputs.exists == 'false'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -57,9 +69,10 @@ jobs:
           git push origin "${{ steps.ver.outputs.tag }}"
 
       - name: Create GitHub Release
-        if: steps.ver.outputs.prerelease != 'true' && steps.tag_check.outputs.exists == 'false'
+        if: steps.ver.outputs.skip_release != 'true' && steps.tag_check.outputs.exists == 'false'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
-          name: ${{ steps.ver.outputs.tag }}
+          name: PiControl 01 ${{ steps.ver.outputs.tag }}
+          prerelease: ${{ steps.ver.outputs.prerelease }}
           generate_release_notes: true
