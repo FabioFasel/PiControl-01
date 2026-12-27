@@ -5,6 +5,7 @@ kopiert. Persönliche Daten, Backups und Laufzeitdateien bleiben erhalten.
 """
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import tempfile
@@ -25,6 +26,77 @@ ARCHIVE_URL = f"https://github.com/{REPOSITORY}/archive/refs/heads/{BRANCH}.zip"
 
 PRESERVED_NAMES = {"settings.json", "chats.json.gz", "voices", "backups", "venv", "raven-venv"}
 TRANSIENT_NAMES = {".lgd-nfy0", ".lgd.nfy0", "__pycache__"}
+
+
+OLLAMA_API = "http://127.0.0.1:11434"
+
+
+def _ollama_request(path: str, payload=None, timeout: float = 8.0):
+    data = None
+    headers = {"User-Agent": "PiControl-01-Updater"}
+    method = "GET"
+    if payload is not None:
+        data = json.dumps(payload).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+        method = "POST"
+    request = urllib.request.Request(
+        f"{OLLAMA_API}{path}", data=data, headers=headers, method=method
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return response.read()
+
+
+def stop_all_models(progress=None, wait_timeout: float = 25.0) -> int:
+    """Unload every model currently held in memory by the local Ollama service."""
+    try:
+        raw = _ollama_request("/api/ps", timeout=5)
+    except urllib.error.URLError as exc:
+        reason = getattr(exc, "reason", exc)
+        if isinstance(reason, ConnectionRefusedError) or "refused" in str(reason).lower():
+            _report(progress, "Ollama is not running. No models are loaded.", 8)
+            return 0
+        raise RuntimeError(f"Could not check running Ollama models: {reason}") from exc
+    except TimeoutError as exc:
+        raise RuntimeError("Ollama did not answer while checking loaded models.") from exc
+
+    try:
+        active = json.loads(raw.decode("utf-8")).get("models", [])
+    except (UnicodeDecodeError, json.JSONDecodeError, AttributeError) as exc:
+        raise RuntimeError("Ollama returned an invalid list of loaded models.") from exc
+
+    names = sorted({
+        str(item.get("name") or item.get("model") or "").strip()
+        for item in active if isinstance(item, dict)
+    } - {""})
+
+    if not names:
+        _report(progress, "No Ollama models are loaded.", 8)
+        return 0
+
+    for index, name in enumerate(names):
+        _report(progress, f"Stopping AI model {name}...", 6 + int(3 * (index + 1) / len(names)))
+        try:
+            _ollama_request("/api/generate", {"model": name, "keep_alive": 0}, timeout=30)
+        except Exception as exc:
+            raise RuntimeError(f"Could not stop Ollama model {name}: {exc}") from exc
+
+    deadline = time.monotonic() + max(1.0, wait_timeout)
+    while time.monotonic() < deadline:
+        try:
+            current = json.loads(_ollama_request("/api/ps", timeout=5).decode("utf-8"))
+            remaining = current.get("models", [])
+        except Exception as exc:
+            raise RuntimeError(f"Could not verify that Ollama models were stopped: {exc}") from exc
+        if not remaining:
+            _report(progress, "All Ollama models have been stopped.", 10)
+            return len(names)
+        time.sleep(0.5)
+
+    remaining_names = [
+        str(item.get("name") or item.get("model") or "unknown")
+        for item in remaining if isinstance(item, dict)
+    ]
+    raise RuntimeError("Ollama models are still using memory: " + ", ".join(remaining_names))
 
 
 def _report(callback, message, percent):
