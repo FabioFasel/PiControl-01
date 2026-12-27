@@ -957,7 +957,7 @@ class App:
             try:
                 source = Image.open(LOGO).convert("RGBA")
                 splash = source.copy()
-                splash.thumbnail((max(1, int(self.w * 0.48)), max(1, int(self.h * 0.34))),
+                splash.thumbnail((max(1, int(self.w * 0.58)), max(1, int(self.h * 0.42))),
                                  Image.LANCZOS)
                 self.img_splash = ImageTk.PhotoImage(splash)
                 mark = source.crop((int(source.width * 0.31), int(source.height * 0.159),
@@ -972,7 +972,7 @@ class App:
                 self.img_mark = self.img_splash = None
         try:
             raw = tk.PhotoImage(file=str(LOGO))
-            max_w, max_h = max(1, int(self.w * 0.48)), max(1, int(self.h * 0.34))
+            max_w, max_h = max(1, int(self.w * 0.58)), max(1, int(self.h * 0.42))
             factor = max(1, math.ceil(raw.width() / max_w), math.ceil(raw.height() / max_h))
             self.img_full = raw
             self.img_splash = raw.subsample(factor, factor)
@@ -1103,48 +1103,52 @@ class App:
 
     def nav_icon(self, name, cx, cy, s, col):
         cv = self.cv
-        width = max(2, int(s * 0.085))
+        width = max(2, int(s * 0.10))
 
         def line(*points):
             cv.create_line(*points, fill=col, width=width, capstyle="round",
                            joinstyle="round", tags="dyn")
 
         if name == "clock":
-            cv.create_oval(cx - s * 0.82, cy - s * 0.82, cx + s * 0.82, cy + s * 0.82,
+            cv.create_oval(cx - s * 0.78, cy - s * 0.78, cx + s * 0.78, cy + s * 0.78,
                            outline=col, width=width, tags="dyn")
-            line(cx, cy, cx, cy - s * 0.48)
-            line(cx, cy, cx + s * 0.38, cy + s * 0.22)
+            line(cx, cy, cx, cy - s * 0.43)
+            line(cx, cy, cx + s * 0.34, cy + s * 0.20)
         elif name == "sliders":
             for i, offset in enumerate((-0.5, 0, 0.5)):
                 xx = cx + offset * s
-                line(xx, cy - s * 0.78, xx, cy + s * 0.78)
+                line(xx, cy - s * 0.72, xx, cy + s * 0.72)
                 ky = cy + (-0.22 if i == 0 else 0.28 if i == 1 else -0.05) * s
-                r = s * 0.16
+                r = s * 0.15
                 cv.create_oval(xx - r, ky - r, xx + r, ky + r,
                                fill=RAIL, outline=col, width=width, tags="dyn")
         elif name == "gear":
-            cv.create_oval(cx - s * 0.68, cy - s * 0.68, cx + s * 0.68, cy + s * 0.68,
+            cv.create_oval(cx - s * 0.58, cy - s * 0.58, cx + s * 0.58, cy + s * 0.58,
                            outline=col, width=width, tags="dyn")
-            cv.create_oval(cx - s * 0.22, cy - s * 0.22, cx + s * 0.22, cy + s * 0.22,
+            cv.create_oval(cx - s * 0.20, cy - s * 0.20, cx + s * 0.20, cy + s * 0.20,
                            outline=col, width=width, tags="dyn")
-            for i in range(6):
-                angle = math.pi * i / 3
-                line(cx + math.cos(angle) * s * 0.76, cy + math.sin(angle) * s * 0.76,
-                     cx + math.cos(angle) * s * 0.98, cy + math.sin(angle) * s * 0.98)
+            for i in range(8):
+                angle = math.pi * i / 4
+                line(cx + math.cos(angle) * s * 0.68, cy + math.sin(angle) * s * 0.68,
+                     cx + math.cos(angle) * s * 0.94, cy + math.sin(angle) * s * 0.94)
         elif name == "chat":
-            self.rrect(cx - s * 0.82, cy - s * 0.62, cx + s * 0.82, cy + s * 0.48,
-                       s * 0.24, fill="", outline=col, width=width)
-            line(cx - s * 0.42, cy + s * 0.46, cx - s * 0.58, cy + s * 0.84,
-                 cx - s * 0.08, cy + s * 0.48)
-            for offset in (-0.34, 0, 0.34):
-                r = s * 0.055
+            self.rrect(cx - s * 0.78, cy - s * 0.58, cx + s * 0.78, cy + s * 0.46,
+                       s * 0.22, fill="", outline=col, width=width)
+            line(cx - s * 0.38, cy + s * 0.44, cx - s * 0.52, cy + s * 0.78,
+                 cx - s * 0.06, cy + s * 0.46)
+            for offset in (-0.32, 0, 0.32):
+                r = s * 0.05
                 px = cx + offset * s
                 cv.create_oval(px - r, cy - r, px + r, cy + r,
                                fill=col, outline=col, tags="dyn")
         elif name == "power":
-            cv.create_arc(cx - s * 0.78, cy - s * 0.78, cx + s * 0.78, cy + s * 0.78,
-                          start=42, extent=276, style="arc", outline=col,
-                          width=width, tags="dyn")
+            radius = s * 0.76
+            points = []
+            for step in range(49):
+                angle = math.radians(45 + step * 270 / 48)
+                points.extend((cx + radius * math.cos(angle), cy + radius * math.sin(angle)))
+            cv.create_line(*points, fill=col, width=width, capstyle="round",
+                           joinstyle="round", tags="dyn")
             line(cx, cy - s * 1.02, cx, cy + s * 0.02)
 
     def chip(self, x1, y, w, text, icon, color, fn=None):
@@ -1258,28 +1262,31 @@ class App:
             self.saver_main_font.configure(size=-size)
             self.saver_sec_font.configure(size=-sec)
         main_font, sec_font = self.saver_main_font, self.saver_sec_font
-        main_item = cv.create_text(0, 0, text=dt.strftime("%H:%M"), anchor="sw", fill=TEXT, tags="dyn",
-                                   font=main_font)
-        main_box = cv.bbox(main_item)
-        sec_item = cv.create_text(main_box[2] + gap, 0, text=dt.strftime("%S"), anchor="sw", fill=ACCENT,
-                                  tags="dyn", font=sec_font)
-        sec_box = cv.bbox(sec_item)
-        left = min(main_box[0], sec_box[0])
-        top = min(main_box[1], sec_box[1])
-        right = max(main_box[2], sec_box[2])
-        bottom = max(main_box[3], sec_box[3])
-        dx = (W - (right - left)) / 2 - left
-        dy = (H - (bottom - top)) / 2 - top
-        cv.move(main_item, dx, dy)
-        cv.move(sec_item, dx, dy)
+        main_ascent = main_font.metrics("ascent")
+        sec_ascent = sec_font.metrics("ascent")
+        main_height = main_font.metrics("linespace")
+        sec_height = sec_font.metrics("linespace")
+        main_width = main_font.measure(dt.strftime("%H:%M"))
+        sec_width = sec_font.measure(dt.strftime("%S"))
+        top_offset = min(0, main_ascent - sec_ascent)
+        bottom_offset = max(main_height, main_ascent - sec_ascent + sec_height)
+        top = (H - (bottom_offset - top_offset)) / 2
+        baseline = top - top_offset + main_ascent
+        total_width = main_width + gap + sec_width
+        left = (W - total_width) / 2
+        cv.create_text(left, baseline - main_ascent, text=dt.strftime("%H:%M"), anchor="nw",
+                       fill=TEXT, tags="dyn", font=main_font)
+        cv.create_text(left + main_width + gap, baseline - sec_ascent, text=dt.strftime("%S"), anchor="nw",
+                       fill=ACCENT, tags="dyn", font=sec_font)
 
     def draw_main(self):
         W, H, u, cv, now = self.w, self.h, self.u, self.cv, self.now
         intro = ease_out((now - self.main_t0) / 0.6)
         sp = self.ease("sleep", 1.0 if self.sleeping else 0.0, 7.0, 0.0)    
         if sp > 0.001:
-            for attr in WINS:
-                self.hide_win(attr)
+            if self.sleeping:
+                for attr in WINS:
+                    self.hide_win(attr)
             if sp >= 0.5:
                 self.draw_saver_clock((sp - 0.5) * 2)
                 return
