@@ -6,9 +6,9 @@ Only stable releases in the current 1.0 series receive security updates.
 
 | Version | Supported |
 | ------- | --------- |
-| 1.0.x (stable releases) | :white_check_mark: |
-| Alpha, beta and other pre-release builds | :x: |
-| Versions below 1.0 | :x: |
+| 1.0.x (stable releases) | Yes |
+| Alpha, beta and other pre-release builds | No |
+| Versions below 1.0 | No |
 
 Pre-release builds are for testing only. Do not use them on a device that contains important data or is exposed to an untrusted network.
 
