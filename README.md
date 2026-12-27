@@ -40,6 +40,10 @@ picontrol/
 
 The current version is stored in `picontrol/VERSION`.
 
+## Contributing
+
+Everyone is welcome to help. Please read the [Contributing Guide](CONTRIBUTING.md) before making changes. GitHub also provides forms for bug reports and feature requests when you open a new issue.
+
 ## Security
 
 Please read the [Security Policy](SECURITY.md) to see which versions are supported and how to report a security problem.
