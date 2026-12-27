@@ -957,7 +957,7 @@ class App:
             try:
                 source = Image.open(LOGO).convert("RGBA")
                 splash = source.copy()
-                splash.thumbnail((max(1, int(self.w * 0.58)), max(1, int(self.h * 0.42))),
+                splash.thumbnail((max(1, int(self.w * 0.90)), max(1, int(self.h * 0.58))),
                                  Image.LANCZOS)
                 self.img_splash = ImageTk.PhotoImage(splash)
                 mark = source.crop((int(source.width * 0.31), int(source.height * 0.159),
@@ -972,7 +972,7 @@ class App:
                 self.img_mark = self.img_splash = None
         try:
             raw = tk.PhotoImage(file=str(LOGO))
-            max_w, max_h = max(1, int(self.w * 0.58)), max(1, int(self.h * 0.42))
+            max_w, max_h = max(1, int(self.w * 0.90)), max(1, int(self.h * 0.58))
             factor = max(1, math.ceil(raw.width() / max_w), math.ceil(raw.height() / max_h))
             self.img_full = raw
             self.img_splash = raw.subsample(factor, factor)
@@ -1165,7 +1165,7 @@ class App:
         p = min(1.0, (now - self.t0) / SPLASH_SEC)
         if self.img_splash:
             
-            self.cv.create_image(W / 2, H * 0.27, image=self.img_splash, tags="dyn")
+            self.cv.create_image(W / 2, H * 0.31, image=self.img_splash, tags="dyn")
         else:
             self.txt(W / 2, H * 0.27, "PiControl 01", TEXT, 48, True)
         n = len(self.checks)
@@ -2573,9 +2573,25 @@ class App:
                 self.q.put(("update_failed", "Das Update-Modul fehlt in picontrol/."))
                 return
             try:
-                self.q.put(("update_progress", ("Neue Version gefunden. Update wird vorbereitet …", 8)))
-                backup = update_manager.perform_update(
+                self.q.put(("update_progress", ("Raven wird beendet ...", 3)))
+                if self.raven:
+                    self.raven.stop()
+                    self.raven.join(timeout=20)
+                    preload_thread = getattr(self.raven, "preload_thread", None)
+                    if preload_thread and preload_thread.is_alive():
+                        preload_thread.join(timeout=65)
+                    if self.raven.is_alive() or (preload_thread and preload_thread.is_alive()):
+                        raise RuntimeError(
+                            "Raven is still stopping. The update was cancelled to protect memory."
+                        )
+
+                self.q.put(("update_progress", ("Alle geladenen KI-Modelle werden aus dem RAM entfernt ...", 5)))
+                update_manager.stop_all_models(
                     lambda text, percent: self.q.put(("update_progress", (text, percent)))
+                )
+                self.q.put(("update_progress", ("Neue Version gefunden. Update wird vorbereitet ...", 12)))
+                backup = update_manager.perform_update(
+                    lambda text, percent: self.q.put(("update_progress", (text, percent + 12)))
                 )
                 self.q.put(("update_installed", str(backup)))
             except Exception as exc:
