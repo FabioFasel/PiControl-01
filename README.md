@@ -39,3 +39,7 @@ picontrol/
 ## Version
 
 The current version is stored in `picontrol/VERSION`.
+
+## Security
+
+Please read the [Security Policy](SECURITY.md) to see which versions are supported and how to report a security problem.
