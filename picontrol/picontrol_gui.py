@@ -239,7 +239,7 @@ def parse_version(v):
     nums = re.findall(r"\d+", text)
     core = tuple(int(n) for n in nums[:3])
     core += (0,) * (3 - len(core))
-    match = re.search(r"(dev|alpha|beta|rc)(?:[\\s._-]*([0-9]+))?", text)
+    match = re.search(r"(dev|alpha|beta|rc)(?:[\s._-]*([0-9]+))?", text)
     if match:
         rank = {"dev": 0, "alpha": 1, "beta": 2, "rc": 3}[match.group(1)]
         return core + (0, rank, int(match.group(2) or 0))
