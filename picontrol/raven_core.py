@@ -293,7 +293,8 @@ class Raven(threading.Thread):
         self.speak_enabled = True                      
         self.boost = 1.0              
         self.mode, self.installed, self.requests = DEFAULT_MODE, set(), None
-        self.command_hook = None      
+        self.preload_thread = None
+        self.command_hook = None
         self.chat_lock = threading.Lock()
         self.chats = self.load_chats()
         self._start_chat()            
@@ -327,7 +328,10 @@ class Raven(threading.Thread):
             import requests
             from faster_whisper import WhisperModel
             self.np, self.requests = np, requests
-            threading.Thread(target=self.preload, args=(self.mode,), daemon=True).start()   
+            self.preload_thread = threading.Thread(
+                target=self.preload, args=(self.mode,), daemon=True, name="RavenModelPreload"
+            )
+            self.preload_thread.start()
             self.stt = WhisperModel(WHISPER_MODEL, device="cpu", compute_type="int8",
                                   cpu_threads=WHISPER_THREADS, num_workers=1)
         except Exception as exc:
@@ -608,7 +612,7 @@ class Raven(threading.Thread):
                 time.sleep(2)
         else:
             return
-        if not self.model_ok(key):
+        if self.stopped or not self.model_ok(key):
             return
 
         if key != "flash" and free_ram_mb() < 1750:
@@ -623,7 +627,7 @@ class Raven(threading.Thread):
             self.requests.post(OLLAMA_URL, timeout=300, json={
                 "model": mode["model"], "stream": False, "think": False, "keep_alive": KEEP_ALIVE,
                 "messages": [{"role": "system", "content": system}, {"role": "user", "content": "Hallo"}],
-                "options": self.options(mode, 1)})
+                "options": self.options(mode, 1)}, timeout=60)
         except Exception as exc:
             self.error = f"Ollama Preload: {exc}"[:120]
 
