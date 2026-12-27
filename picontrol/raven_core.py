@@ -624,10 +624,10 @@ class Raven(threading.Thread):
 
         try:
             system = self.system_for(mode["model"]) + LENGTH_HINTS[0] + self.name_hint()
-            self.requests.post(OLLAMA_URL, timeout=300, json={
+            self.requests.post(OLLAMA_URL, timeout=60, json={
                 "model": mode["model"], "stream": False, "think": False, "keep_alive": KEEP_ALIVE,
                 "messages": [{"role": "system", "content": system}, {"role": "user", "content": "Hallo"}],
-                "options": self.options(mode, 1)}, timeout=60)
+                "options": self.options(mode, 1)})
         except Exception as exc:
             self.error = f"Ollama Preload: {exc}"[:120]
 
