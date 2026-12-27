@@ -235,9 +235,15 @@ def nm_split(line):
 
 
 def parse_version(v):
-    """'v1.2.3' -> (1, 2, 3) fuer sauberen Versionsvergleich."""
-    nums = re.findall(r"\d+", str(v))
-    return tuple(int(n) for n in nums[:3]) if nums else (0,)
+    text = str(v).strip().lower()
+    nums = re.findall(r"\d+", text)
+    core = tuple(int(n) for n in nums[:3])
+    core += (0,) * (3 - len(core))
+    match = re.search(r"(dev|alpha|beta|rc)(?:[\\s._-]*([0-9]+))?", text)
+    if match:
+        rank = {"dev": 0, "alpha": 1, "beta": 2, "rc": 3}[match.group(1)]
+        return core + (0, rank, int(match.group(2) or 0))
+    return core + (1, 0, 0)
 
 
 def check_github_update():
@@ -1145,7 +1151,7 @@ class App:
             radius = s * 0.76
             points = []
             for step in range(49):
-                angle = math.radians(45 + step * 270 / 48)
+                angle = math.radians(315 + step * 270 / 48)
                 points.extend((cx + radius * math.cos(angle), cy + radius * math.sin(angle)))
             cv.create_line(*points, fill=col, width=width, capstyle="round",
                            joinstyle="round", tags="dyn")
@@ -1421,12 +1427,12 @@ class App:
         bx = px1 + 190 * u                                
         self.tab_bar(bx, bx + 4 * 124 * u, py1 + 44 * u, CLOCK_TABS, "tab", self.clock_tab, self.set_tab,
                      dots=(False, self.sw_run, self.tm_state != "idle", any(a["on"] for a in self.alarms)))
-        ytop, ybot = py1 + 96 * u, py2 - 108 * u
+        ytop, ybot = py1 + 80 * u, py2 - 128 * u
         key = str(self.clock_tab) + (("i" if self.tm_state == "idle" else "a") if self.clock_tab == 2 else "")
         with self.anim_scope(self.sub_fade("clock", key), 12):                
             (self.tab_clock, self.tab_stopwatch, self.tab_timer, self.tab_alarm)[self.clock_tab](px1, ytop, px2, ybot)
-        cw, gap = 190 * u, 18 * u                                             
-        x0, y = cx - (3 * cw + 2 * gap) / 2, py2 - 72 * u
+        cw, gap = 190 * u, 18 * u
+        x0, y = cx - (3 * cw + 2 * gap) / 2, py2 - 100 * u
         go = lambda e: self.goto(1)
         self.chip(x0, y, cw, f"{self.volume}%", "speaker", TEXT, go)
         self.chip(x0 + cw + gap, y, cw, f"{self.brightness}%", "sun", AMBER, go)
@@ -1434,14 +1440,14 @@ class App:
                   ACCENT if self.muted else TEXT, go)
         note = self.errors[0] if self.errors else (self.raven.error if self.raven else "")
         if note:
-            self.txt(cx, py2 - 24 * u, note[:110], AMBER, 14, False)
+            self.txt(cx, py2 - 52 * u, note[:110], AMBER, 14, False)
 
     def tab_clock(self, px1, y1, px2, y2):
         u, now, cv, dt = self.u, self.now, self.cv, datetime.now()
         cx, rh = (px1 + px2) / 2, y2 - y1
         size = int(min((px2 - px1) * 0.24, rh * 0.44))
         sec = int(size * 0.5)
-        cy = y1 + rh * 0.52
+        cy = y1 + rh * 0.47
         h = dt.hour
         greet = "Gute Nacht" if h < 5 or h >= 22 else "Guten Morgen" if h < 11 else "Guten Tag" if h < 17 else "Guten Abend"
         self.txt(cx, cy - size * 0.78, f"{greet}, {self.user_name}", ACCENT, 26)
@@ -1454,7 +1460,7 @@ class App:
         sec_y = bbox[3] if bbox else (cy + size * 0.35)
         cv.create_text(sec_x, sec_y, text=dt.strftime("%S"), anchor="sw",
                        fill=ACCENT, tags="dyn", font=sec_font)
-        self.txt(cx, cy + size * 0.70, f"{DAYS[dt.weekday()]}, {dt.day}. {MONTHS[dt.month - 1]} {dt.year}", DIM, 28, False)
+        self.txt(cx, cy + size * 0.66, f"{DAYS[dt.weekday()]}, {dt.day}. {MONTHS[dt.month - 1]} {dt.year}", DIM, 28, False)
         
         idx = self.hint_index(now)
         if self.hint_idx is None or now - self.hint_seen > 1.5:
@@ -1462,7 +1468,7 @@ class App:
         elif idx != self.hint_idx:
             self.hint_prev, self.hint_idx, self.hint_t0 = self.hint_idx, idx, now
         self.hint_seen = now
-        p, hy, base = ease_out((now - self.hint_t0) / 0.8), cy + size * 0.70 + 52 * u, mix(DIM, ACCENT, 0.35)
+        p, hy, base = ease_out((now - self.hint_t0) / 0.8), cy + size * 0.66 + 42 * u, mix(DIM, ACCENT, 0.35)
         if p < 1 and self.hint_prev is not None:
             self.need_frames = True
             self.txt(cx, hy - 14 * u * p, HINTS[self.hint_prev], mix(base, PANEL, p), 20, False)
