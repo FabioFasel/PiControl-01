@@ -108,7 +108,7 @@ Never connect an LED directly to a GPIO pin without a resistor. If you use a lar
 - Check the physical pin number and BCM number before connecting a wire.
 - If your encoder or LED board has different labels, check its own wiring guide before connecting it.
 
-## 3. Software and account requirements
+## 2. Software and account requirements
 
 - Raspberry Pi OS installed on the Pi
 - An internet connection
