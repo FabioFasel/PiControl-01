@@ -36,6 +36,14 @@ picontrol/
 └── pi_control_logo.png
 ```
 
+## Hardware design
+
+PiControl 01 uses a custom PCB. The recommended place for KiCad schematics, PCB layouts, custom footprints and board manufacturing files is [hardware/kicad](hardware/kicad/README.md).
+
+## Community
+
+Please read the [Code of Conduct](CODE_OF_CONDUCT.md) and [Contributing Guide](CONTRIBUTING.md) before taking part in the project.
+
 ## Version
 
 The current version is stored in `picontrol/VERSION`.
