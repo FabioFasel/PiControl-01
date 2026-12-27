@@ -32,16 +32,16 @@ jobs:
           if not raw:
               raise SystemExit("Version in picontrol/VERSION is empty")
 
-          normalized = re.sub(r"\\s+", "-", raw).replace("_", "-").lower()
-          if not re.fullmatch(r"[0-9]+(?:\\.[0-9]+)*(?:-[a-z0-9]+(?:[.-][a-z0-9]+)*)?", normalized):
+          normalized = re.sub(r"\s+", "-", raw).replace("_", "-").lower()
+          if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)*(?:-[a-z0-9]+(?:[.-][a-z0-9]+)*)?", normalized):
               raise SystemExit(f"Invalid version: {raw}")
 
           labels = set(re.findall(r"[a-z]+", normalized))
           prerelease = bool(labels & {"alpha", "beta", "rc", "dev"})
 
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
-              out.write(f"tag=v{normalized}\\n")
-              out.write(f"prerelease={'true' if prerelease else 'false'}\\n")
+              out.write(f"tag=v{normalized}\n")
+              out.write(f"prerelease={'true' if prerelease else 'false'}\n")
           PY
 
       - name: Check if tag already exists
