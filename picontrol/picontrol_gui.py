@@ -2373,8 +2373,16 @@ class App:
         self.register_gear_scroll(x1, y1, x2, y2, content_bottom)
         self.cv.create_rectangle(x1 - 2 * u, py1 + 10 * u, x2 + 2 * u, y1,
                                  fill=PANEL, outline="", tags="dyn")
-        self.cv.create_rectangle(x1 - 2 * u, y2, x2 + 2 * u, py2 - 2 * u,
+        self.cv.create_rectangle(x1 - 2 * u, y2, x2 + 2 * u, py2,
                                  fill=PANEL, outline="", tags="dyn")
+        for band in range(32):
+            band_top = self.h * band / 32
+            band_bottom = self.h * (band + 1) / 32 + 1
+            if band_bottom > py2:
+                self.cv.create_rectangle(x1 - 2 * u, max(py2, band_top), x2 + 2 * u,
+                                         band_bottom, fill=mix("#141a26", "#0b0a10", band / 31),
+                                         outline="", tags="dyn")
+        self.cv.create_line(x1, py2, x2, py2, fill=LINE, width=max(1, int(u)), tags="dyn")
         tab_hits = len(self.hits)
         self.tab_bar(bx, bx + 3 * 124 * u, py1 + 44 * u, SETTINGS_TABS,
                      "stab_bar", self.stab, self.set_stab)
