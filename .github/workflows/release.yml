@@ -28,13 +28,19 @@ jobs:
           ver = pathlib.Path("picontrol/VERSION").read_text(encoding="utf-8").strip().lstrip("v")
           if not ver:
               raise SystemExit("Version in picontrol/VERSION is empty")
-          tag = f"v{ver}"
+          prerelease = any(word in ver.lower() for word in ("alpha", "beta", "rc", "dev"))
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-              out.write(f"tag={tag}\n")
+              out.write(f"tag=v{ver}\n")
+              out.write(f"prerelease={'true' if prerelease else 'false'}\n")
           EOF
+
+      - name: Skip release for alpha and other pre-release builds
+        if: steps.ver.outputs.prerelease == 'true'
+        run: echo "Pre-release version detected. No tag or GitHub release will be created."
 
       - name: Check if tag already exists
         id: tag_check
+        if: steps.ver.outputs.prerelease != 'true'
         run: |
           if git rev-parse "${{ steps.ver.outputs.tag }}" >/dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
@@ -43,7 +49,7 @@ jobs:
           fi
 
       - name: Create and push git tag
-        if: steps.tag_check.outputs.exists == 'false'
+        if: steps.ver.outputs.prerelease != 'true' && steps.tag_check.outputs.exists == 'false'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -51,7 +57,7 @@ jobs:
           git push origin "${{ steps.ver.outputs.tag }}"
 
       - name: Create GitHub Release
-        if: steps.tag_check.outputs.exists == 'false'
+        if: steps.ver.outputs.prerelease != 'true' && steps.tag_check.outputs.exists == 'false'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
