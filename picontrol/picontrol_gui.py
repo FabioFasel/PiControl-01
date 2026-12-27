@@ -1114,14 +1114,23 @@ class App:
                            outline=col, width=width, tags="dyn")
             line(cx, cy, cx, cy - s * 0.48)
             line(cx, cy, cx + s * 0.38, cy + s * 0.22)
-        elif name in ("sliders", "gear"):
-            for i, offset in enumerate((-0.55, 0, 0.55)):
-                yy = cy + offset * s
-                line(cx - s * 0.78, yy, cx + s * 0.78, yy)
-                kx = cx + (-0.25 if i == 0 else 0.32 if i == 1 else -0.05) * s
+        elif name == "sliders":
+            for i, offset in enumerate((-0.5, 0, 0.5)):
+                xx = cx + offset * s
+                line(xx, cy - s * 0.78, xx, cy + s * 0.78)
+                ky = cy + (-0.22 if i == 0 else 0.28 if i == 1 else -0.05) * s
                 r = s * 0.16
-                cv.create_oval(kx - r, yy - r, kx + r, yy + r,
+                cv.create_oval(xx - r, ky - r, xx + r, ky + r,
                                fill=RAIL, outline=col, width=width, tags="dyn")
+        elif name == "gear":
+            cv.create_oval(cx - s * 0.68, cy - s * 0.68, cx + s * 0.68, cy + s * 0.68,
+                           outline=col, width=width, tags="dyn")
+            cv.create_oval(cx - s * 0.22, cy - s * 0.22, cx + s * 0.22, cy + s * 0.22,
+                           outline=col, width=width, tags="dyn")
+            for i in range(6):
+                angle = math.pi * i / 3
+                line(cx + math.cos(angle) * s * 0.76, cy + math.sin(angle) * s * 0.76,
+                     cx + math.cos(angle) * s * 0.98, cy + math.sin(angle) * s * 0.98)
         elif name == "chat":
             self.rrect(cx - s * 0.82, cy - s * 0.62, cx + s * 0.82, cy + s * 0.48,
                        s * 0.24, fill="", outline=col, width=width)
