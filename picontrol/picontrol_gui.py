@@ -1447,7 +1447,7 @@ class App:
         cx, rh = (px1 + px2) / 2, y2 - y1
         size = int(min((px2 - px1) * 0.24, rh * 0.44))
         sec = int(size * 0.5)
-        cy = y1 + rh * 0.47
+        cy = y1 + rh * 0.46
         h = dt.hour
         greet = "Gute Nacht" if h < 5 or h >= 22 else "Guten Morgen" if h < 11 else "Guten Tag" if h < 17 else "Guten Abend"
         self.txt(cx, cy - size * 0.78, f"{greet}, {self.user_name}", ACCENT, 26)
