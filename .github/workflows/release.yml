@@ -1,4 +1,4 @@
-name: Auto Release on Version Bump
+name: Tag versions and publish stable releases
 
 on:
   push:
@@ -32,27 +32,20 @@ jobs:
           if not raw:
               raise SystemExit("Version in picontrol/VERSION is empty")
 
-          normalized = re.sub(r"\s+", "-", raw).replace("_", "-").lower()
-          if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)*(?:-[a-z0-9]+(?:[.-][a-z0-9]+)*)?", normalized):
+          normalized = re.sub(r"\\s+", "-", raw).replace("_", "-").lower()
+          if not re.fullmatch(r"[0-9]+(?:\\.[0-9]+)*(?:-[a-z0-9]+(?:[.-][a-z0-9]+)*)?", normalized):
               raise SystemExit(f"Invalid version: {raw}")
 
           labels = set(re.findall(r"[a-z]+", normalized))
           prerelease = bool(labels & {"alpha", "beta", "rc", "dev"})
-          skip_release = bool(labels & {"alpha", "dev"})
 
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
-              out.write(f"tag=v{normalized}\n")
-              out.write(f"prerelease={'true' if prerelease else 'false'}\n")
-              out.write(f"skip_release={'true' if skip_release else 'false'}\n")
+              out.write(f"tag=v{normalized}\\n")
+              out.write(f"prerelease={'true' if prerelease else 'false'}\\n")
           PY
-
-      - name: Skip release for alpha and development builds
-        if: steps.ver.outputs.skip_release == 'true'
-        run: echo "Alpha or development version detected. No tag or GitHub release will be created."
 
       - name: Check if tag already exists
         id: tag_check
-        if: steps.ver.outputs.skip_release != 'true'
         run: |
           if git rev-parse "${{ steps.ver.outputs.tag }}" >/dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
@@ -60,19 +53,31 @@ jobs:
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Create and push git tag
-        if: steps.ver.outputs.skip_release != 'true' && steps.tag_check.outputs.exists == 'false'
+      - name: Create and push version tag
+        if: steps.tag_check.outputs.exists == 'false'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag "${{ steps.ver.outputs.tag }}"
           git push origin "${{ steps.ver.outputs.tag }}"
 
-      - name: Create GitHub Release
-        if: steps.ver.outputs.skip_release != 'true' && steps.tag_check.outputs.exists == 'false'
+      - name: Remove release entry for pre-release tag
+        if: steps.ver.outputs.prerelease == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${{ steps.ver.outputs.tag }}" >/dev/null 2>&1; then
+            gh release delete "${{ steps.ver.outputs.tag }}" --yes
+            echo "Removed the GitHub release entry. The Git tag is kept."
+          else
+            echo "No GitHub release entry exists. The Git tag is kept."
+          fi
+
+      - name: Create stable GitHub Release
+        if: steps.ver.outputs.prerelease == 'false' && steps.tag_check.outputs.exists == 'false'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
           name: PiControl 01 ${{ steps.ver.outputs.tag }}
-          prerelease: ${{ steps.ver.outputs.prerelease }}
+          prerelease: false
           generate_release_notes: true
