@@ -108,6 +108,26 @@ Never connect an LED directly to a GPIO pin without a resistor. If you use a lar
 - Check the physical pin number and BCM number before connecting a wire.
 - If your encoder or LED board has different labels, check its own wiring guide before connecting it.
 
+## KiCad PCB option
+
+You can use a custom PCB (printed circuit board) to mount the controls neatly instead of connecting every part with loose wires. The board can hold the two rotary encoders, the mute button, the microphone status LED and its resistor. A 40-pin Raspberry Pi header or suitable connector carries the signals between the PCB and the Raspberry Pi.
+
+### Parts that belong on the control PCB
+
+- **Volume rotary encoder** – its A/CLK signal goes to GPIO 17 (physical pin 11); its B/DT signal goes to GPIO 27 (physical pin 13).
+- **Brightness rotary encoder** – its A/CLK signal goes to GPIO 24 (physical pin 18); its B/DT signal goes to GPIO 23 (physical pin 16).
+- **SW3 momentary push button** – one side goes to GPIO 5 (physical pin 29), the other side to GND.
+- **Microphone status LED and a 330-ohm series resistor** – GPIO 26 (physical pin 37) connects through the resistor to the LED's long leg (+); the short leg (-) connects to GND.
+- **Connectors or a 40-pin header** – carry 3.3 V, GND and the GPIO signals to the Raspberry Pi.
+
+The encoder modules use 3.3 V (physical pin 1) and GND (for example physical pin 6). All parts share the same GND. Do not connect GPIO signals to 5 V. The screen, USB microphone and speaker remain connected to the Raspberry Pi separately; they do not belong on this simple control PCB.
+
+### Ordering a PCB
+
+A PCB manufacturer needs manufacturing files called **Gerber files** and **drill files**. In KiCad, open the PCB layout, export the Gerber layers (copper, solder mask, silkscreen and board outline), and generate the drill files. Put all files for the same board revision into one ZIP file. Upload that ZIP file on the PCB manufacturer's website (usually by dragging the ZIP onto the upload area). The website reads the files and shows a preview. Check the preview carefully before ordering.
+
+Do not upload only the KiCad project or schematic file: the manufacturer needs the Gerber and drill files. Also, do not order a board until the actual schematic and PCB layout have been checked against the pin table above. The repository currently documents the intended layout; a complete, production-ready KiCad design and Gerber package still need to be added.
+
 ## 2. Software and account requirements
 
 - Raspberry Pi OS installed on the Pi
