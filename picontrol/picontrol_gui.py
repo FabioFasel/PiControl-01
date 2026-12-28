@@ -59,6 +59,31 @@ def read_version():
 
 VERSION = read_version()
 GITHUB_REPO = "FabioFasel/PiControl-01"
+LANGUAGE_OPTIONS = (("de", "Deutsch"), ("en", "English"), ("fr", "Français"), ("it", "Italiano"))
+IMPORTANT_UPDATE_URL = f"https://raw.githubusercontent.com/{GITHUB_REPO}/main/picontrol/IMPORTANT_UPDATE"
+
+
+def mouse_connected():
+    """Return True only when Linux exposes a physical mouse handler."""
+    try:
+        devices = Path("/proc/bus/input/devices").read_text(encoding="utf-8", errors="ignore")
+        for block in devices.split("\n\n"):
+            if re.search(r"Handlers=.*\\bmouse[0-9]+\\b", block):
+                name = re.search(r'^N: Name="([^"]+)"', block, re.MULTILINE)
+                if name and not re.search(r"touch.?screen|virtual", name.group(1), re.IGNORECASE):
+                    return True
+    except OSError:
+        pass
+    return False
+
+
+def important_update_pending():
+    """The maintainer announces a mandatory update by placing its version in IMPORTANT_UPDATE."""
+    request = urllib.request.Request(IMPORTANT_UPDATE_URL, headers={"User-Agent": "PiControl-GUI"})
+    with urllib.request.urlopen(request, timeout=6) as response:
+        target = response.read(256).decode("utf-8", errors="ignore").strip()
+    return bool(target and parse_version(target) > parse_version(VERSION))
+
 LOGO = BASE / "pi_control_logo.png"
 SETTINGS = BASE / "settings.json"
 CARD, MIXER = "sndrpigooglevoi", "PCM"
@@ -357,9 +382,9 @@ class App:
         root.attributes("-fullscreen", True)
         for ms in (300, 1200, 3000):             
             root.after(ms, lambda: root.attributes("-fullscreen", True))
-        root.configure(bg=BG)
+        root.configure(bg=BG, cursor="none")
         root.bind("<Control-q>", lambda e: "break" if self.update_info.get("overlay") else self.quit())
-        self.cv = FadeCanvas(root, bg=BG, highlightthickness=0)
+        self.cv = FadeCanvas(root, bg=BG, highlightthickness=0, cursor="none")
         self.cv.pack(fill="both", expand=True)
         self.cv.bind("<Button-1>", self.on_click)
         self.cv.bind("<B1-Motion>", lambda e: self.drag and self.drag(e))
@@ -371,6 +396,10 @@ class App:
         self.cv.bind("<MouseWheel>", lambda e: self.wheel(1 if e.delta > 0 else -1, e))
 
         self.q = queue.Queue()
+        self.mouse_present = None
+        self.cursor_check_at = 0.0
+        self.important_check_at = time.time() + 8
+        self.important_check_running = False
         self.user_name, self.editing_name = self.load_name(), False
         self.cmds, self.lock, self.ev = {}, threading.Lock(), threading.Event()
         self.running = True
@@ -415,7 +444,10 @@ class App:
         self.battery, self.net, self.net_t, self.tbox_text = None, "none", 0.0, "00:00"   
         self.edit_field, self.location = "name", self.load_location()
         st = self.read_settings()
-        self.speak_on = bool(st.get("vorlesen", True))                  
+        self.speak_on = bool(st.get("vorlesen", True))
+        self.voice_language = st.get("assistant_language", "de")
+        if self.voice_language not in dict(LANGUAGE_OPTIONS):
+            self.voice_language = "de"
         self.standby_on = bool(st.get("standby_on", True))
         self.standby_min = st.get("standby_min") if st.get("standby_min") in STANDBY_OPTS else 5
         self.sleeping, self.last_input = False, time.time()
@@ -442,13 +474,38 @@ class App:
         self.raven = raven_core.Raven() if raven_core else None
         if self.raven:
             self.raven.user_name = self.user_name
+            self.raven.language = self.voice_language
             if self.read_settings().get("mode") in raven_core.MODES:
                 self.raven.mode = self.read_settings()["mode"]
             self.raven.command_hook = self.raven_command          
             self.raven.start()
+        self.update_cursor()
         self.tick()
 
-    
+    def update_cursor(self):
+        present = mouse_connected()
+        if present != self.mouse_present:
+            self.mouse_present = present
+            cursor = "arrow" if present else "none"
+            try:
+                self.root.configure(cursor=cursor)
+                self.cv.configure(cursor=cursor)
+            except tk.TclError:
+                pass
+        self.cursor_check_at = time.time() + 2.5
+
+    def check_important_update_async(self):
+        if self.important_check_running or self.update_info.get("busy") or self.update_info.get("overlay"):
+            return
+        self.important_check_running = True
+        def job():
+            try:
+                pending = important_update_pending()
+                self.q.put(("important_update_check", pending))
+            except Exception:
+                self.q.put(("important_update_check", False))
+        threading.Thread(target=job, daemon=True, name="PiControlImportantUpdateCheck").start()
+
     def init_gpio(self):
         if not GPIO_OK:
             return
@@ -578,6 +635,15 @@ class App:
                 self.toast(f"WLAN verbunden: {ssid}")
             self.net_t = 0.0
             self.wifi_scan()
+        elif kind == "important_update_check":
+            self.important_check_running = False
+            if d:
+                self.important_check_at = time.time() + 300
+                if not self.update_info.get("busy") and not self.update_info.get("overlay"):
+                    self.toast("Wichtiges Update wird automatisch installiert …")
+                    self.check_updates()
+            else:
+                self.important_check_at = time.time() + 60
         elif kind == "update_result":
             ok, latest, _url, msg = d
             avail = ok and bool(latest) and parse_version(latest) > parse_version(VERSION)
@@ -866,7 +932,11 @@ class App:
         if self.osd_text and now > self.osd_until:
             self.osd_text, self.dirty = "", True
         self.check_timers(now)
-        if now - self.net_t > 5:                          
+        if now >= self.cursor_check_at:
+            self.update_cursor()
+        if now >= self.important_check_at:
+            self.check_important_update_async()
+        if now - self.net_t > 5:
             self.net_t, ns = now, net_state()
             if ns != self.net:
                 self.net, self.dirty = ns, True
@@ -2524,6 +2594,17 @@ class App:
         self.speak_on, self.dirty = not self.speak_on, True
         self.write_settings(vorlesen=self.speak_on)
 
+    def set_voice_language(self, language):
+        if language not in dict(LANGUAGE_OPTIONS) or language == self.voice_language:
+            return
+        self.voice_language = language
+        self.write_settings(assistant_language=language)
+        if self.raven:
+            self.raven.set_language(language)
+        label = dict(LANGUAGE_OPTIONS)[language]
+        self.toast(f"RavenAI-Sprache: {label}")
+        self.dirty = True
+
     def set_standby_on(self):
         self.standby_on, self.dirty = not self.standby_on, True
         self.write_settings(standby_on=self.standby_on)
@@ -2653,6 +2734,23 @@ class App:
                             self.speak_on, "sw_speak", self.set_speak) + 14 * u
         y = self.toggle_row(x1, x2, y, "Stand-by", "Shows the clock when the screen is not used.",
                             self.standby_on, "sw_standby", self.set_standby_on) + 14 * u
+        lang_h = 112 * u
+        self.rrect(x1, y, x2, y + lang_h, 22 * u, fill=CARD2, outline=LINE, width=1)
+        self.txt(x1 + 30 * u, y + 28 * u, "Sprache von RavenAI", TEXT, 21, True, "w")
+        self.txt(x1 + 30 * u, y + 57 * u, "Spracherkennung und Stimme", DIM, 14, False, "w")
+        gap = 7 * u
+        chip_x = x1 + 28 * u
+        chip_y = y + 72 * u
+        chip_w = (x2 - x1 - 56 * u - 3 * gap) / 4
+        for index, (code, label) in enumerate(LANGUAGE_OPTIONS):
+            left = chip_x + index * (chip_w + gap)
+            selected = code == self.voice_language
+            self.rrect(left, chip_y, left + chip_w, chip_y + 32 * u, 12 * u,
+                       fill=ACCENT if selected else PANEL, outline=ACCENT if selected else LINE, width=1)
+            self.txt(left + chip_w / 2, chip_y + 16 * u, label, "white" if selected else TEXT, 12, True)
+            self.hits.append((left, chip_y - 3 * u, left + chip_w, chip_y + 35 * u,
+                              lambda e, code=code: self.set_voice_language(code)))
+        y += lang_h + 14 * u
         h, on = 96 * u, self.standby_on
         self.rrect(x1, y, x2, y + h, 24 * u, fill=CARD2, outline=LINE, width=1)
         self.txt(x1 + 36 * u, y + 36 * u, "Stand-by nach", TEXT if on else DIM, 24, True, "w")
