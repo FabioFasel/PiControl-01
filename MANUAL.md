@@ -372,6 +372,24 @@ Do not turn off the Raspberry Pi or unplug its power during an update.
 
 If there is no new version, PiControl will tell you. If the update fails, it will show an error. The backup is kept.
 
+### Automatic installation of important updates
+
+PiControl checks the GitHub announcement file when it starts and retries while an internet connection is unavailable. If the announced version is newer than the installed version, PiControl starts the normal update process automatically. It stops RavenAI and unloads Ollama models first, creates a backup, installs the current files from the official repository and restarts through systemd.
+
+As the repository maintainer, announce an important update by changing the plain-text file `picontrol/IMPORTANT_UPDATE` on the `main` branch to the exact version written in `picontrol/VERSION`, for example:
+
+```text
+1.0.10 beta
+```
+
+Commit and push that file. All devices that already contain the automatic-important-update feature will install the announced version the next time they can reach GitHub. To cancel the announcement, empty the file. Older PiControl versions that do not contain this feature must first be updated manually once.
+
+Important updates are installed without asking the user. Announce only tested updates, and make sure the Pi has stable power and an internet connection.
+
+### RavenAI voice languages
+
+Open **Settings → System → RavenAI language** and select Deutsch, English, Français or Italiano. The selected language is saved in `settings.json`. PiControl downloads the selected Piper voice automatically when it is missing. Each voice consists of an ONNX model and its matching `.onnx.json` configuration file, stored in the `voices/` folder. Previously downloaded voices are kept, so switching back does not download them again. German is the default language.
+
 ## 11. Your personal files
 
 The update tool keeps these files:
