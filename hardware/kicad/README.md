@@ -1,56 +1,64 @@
-# PiControl 01 hardware and KiCad files
+# PiControl 01 – KiCad PCB files
 
-PiControl 01 uses a custom PCB. Keep the editable hardware design files in this folder so they stay with the software source code.
+This folder is for the circuit design and the files needed to make a printed circuit board (PCB) for PiControl 01.
 
-## Recommended folder layout
+A PCB makes the controls neater and easier to mount. Instead of many loose wires, the parts are placed on one board and connected with copper tracks.
+
+## What goes on the board?
+
+The control PCB is intended to hold:
+
+- Two rotary encoders: one for volume and one for screen brightness.
+- One small push button (SW3) to mute or unmute the microphone.
+- One status LED and one 330-ohm resistor.
+- A 40-pin Raspberry Pi header or suitable connector for the power, ground and signal wires.
+
+The connections must match the PiControl software:
+
+| Part | PCB signal | Raspberry Pi connection |
+| --- | --- | --- |
+| Volume encoder | A / CLK | GPIO 17, physical pin 11 |
+| Volume encoder | B / DT | GPIO 27, physical pin 13 |
+| Brightness encoder | A / CLK | GPIO 24, physical pin 18 |
+| Brightness encoder | B / DT | GPIO 23, physical pin 16 |
+| SW3 button | Button signal | GPIO 5, physical pin 29 |
+| Status LED | LED through 330-ohm resistor | GPIO 26, physical pin 37 |
+| Both encoders | 3.3 V | Physical pin 1 |
+| All parts | GND | For example, physical pin 6 |
+
+All parts share GND. Use 3.3 V only for the encoders. Never connect 5 V to a Raspberry Pi GPIO pin. The display, USB microphone and speaker connect to the Raspberry Pi separately; they are not part of this control PCB.
+
+## How to order the PCB
+
+You do not send the KiCad project file to the PCB factory. You send a ZIP file containing the **Gerber files** and the **drill files**.
+
+1. Open the finished PCB layout in KiCad.
+2. Export the Gerber layers: copper, solder mask, silkscreen and board outline (Edge.Cuts).
+3. Generate the drill files in KiCad.
+4. Put all Gerber and drill files for this board revision into one folder.
+5. Compress that folder into a ZIP file.
+6. Open the website of a PCB manufacturer and choose its PCB ordering service.
+7. Drag the ZIP file onto the upload area (or use the upload button).
+8. Wait for the website to create a preview. Check the board outline, holes and layer preview carefully.
+9. Choose the board options, such as quantity, thickness and colour, then place the order.
+
+Keep the ZIP file you used for the order. It records exactly which board version was manufactured. If the manufacturer offers assembly, it may also ask for a parts list (BOM) and placement file; these are not needed for a basic bare-PCB order.
+
+## Files in this folder
+
+The intended project structure is:
 
 ```text
-hardware/
-└── kicad/
-    ├── README.md
-    ├── PiControl-01.kicad_pro
-    ├── PiControl-01.kicad_sch
-    ├── PiControl-01.kicad_pcb
-    ├── symbols/
-    ├── footprints/
-    ├── 3dmodels/
-    └── fabrication/
-        └── rev-a/
-            ├── gerbers/
-            ├── drill/
-            ├── BOM.csv
-            └── pick-and-place/
+hardware/kicad/
+├── README.md
+├── PiControl-01.kicad_pro
+├── PiControl-01.kicad_sch
+├── PiControl-01.kicad_pcb
+└── fabrication/
+    └── rev-a/
+        ├── gerbers/
+        ├── drill/
+        └── PiControl-01-rev-a.zip
 ```
 
-The names above are examples. Use the actual project name and board revision in your files.
-
-## What to store here
-
-Commit the editable KiCad source files:
-- `.kicad_pro` – project settings.
-- `.kicad_sch` – circuit schematic.
-- `.kicad_pcb` – PCB layout.
-- Project-specific symbols and footprints that are not available in standard KiCad libraries.
-- 3D models that are required to view the custom board.
-
-For each board revision, keep the manufacturing outputs together:
-- Gerber copper, solder mask, silkscreen and board outline files.
-- Drill files.
-- Bill of Materials (BOM).
-- Pick-and-place / position files, if the board is assembled by a manufacturer.
-- A short note with the revision and manufacturing date.
-
-## Good practices
-
-- Keep the KiCad schematic and PCB source files in Git. They are the source of truth.
-- Use clear names such as `PiControl-01.kicad_pcb`.
-- Use a separate folder for each hardware revision, for example `rev-a` and `rev-b`.
-- Do not overwrite old manufacturing files after ordering a board. Keep the exact files used for each order.
-- Add a short note when you change connectors, GPIO pins, power circuits or other hardware.
-- Check that custom footprints and 3D models are included, or clearly document where they come from and their licence.
-- Do not commit temporary lock files such as `*.lck`, auto-saves, caches or build folders.
-- If a 3D model or other file becomes very large, consider Git LFS. Do not add generated files that can be recreated and are not needed.
-
-## Current status
-
-This folder contains the recommended structure and instructions. Add the real KiCad project, schematic and PCB files when they are ready.
+The KiCad files above are examples of the files that belong here. The repository currently contains these instructions, but it does not yet contain a complete, production-ready KiCad design or Gerber ZIP. Only order a PCB after the real design files have been added and checked against the pin connections above.
