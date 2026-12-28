@@ -54,13 +54,13 @@ jobs:
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Create and push version tag
-        if: steps.tag_check.outputs.exists == 'false'
+      - name: Create or refresh version tag
+        if: steps.ver.outputs.prerelease == 'true' || steps.tag_check.outputs.exists == 'false'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag "${{ steps.ver.outputs.tag }}"
-          git push origin "${{ steps.ver.outputs.tag }}"
+          git tag -f "${{ steps.ver.outputs.tag }}"
+          git push --force origin "${{ steps.ver.outputs.tag }}"
 
       - name: Remove release entry for pre-release tag
         if: steps.ver.outputs.prerelease == 'true'
