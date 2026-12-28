@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "picontrol/picontrol_gui.py"
+      - "picontrol/raven_core.py"
       - "picontrol/VERSION"
 
 permissions:
