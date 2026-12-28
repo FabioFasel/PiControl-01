@@ -9,7 +9,7 @@ It brings these tools together in one simple screen:
 - Clock, stopwatch, timer and alarm
 - Volume and screen brightness controls
 - Wi-Fi settings
-- RavenAI voice assistant
+- RavenAI voice assistant with automatic voice downloads (German, English, French and Italian)
 - System settings and software updates
 
 ## Documentation
