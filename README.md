@@ -20,9 +20,15 @@ See the [PiControl 01 Manual](MANUAL.md) for setup, installation, updates and he
 
 Open **Settings → System** and select **Check for updates**.
 
-PiControl checks the latest version on GitHub. If an update is available, it saves a backup and updates the program files. Your personal settings, RavenAI chats and voice files are kept.
+PiControl checks the latest version on GitHub. If an update is available, it saves a backup and updates the program files. Your personal settings, RavenAI chats and downloaded voice files are kept.
 
 The app closes after the update. The system service starts it again.
+
+### Important updates
+
+PiControl also checks the repository file [picontrol/IMPORTANT_UPDATE](picontrol/IMPORTANT_UPDATE) automatically at startup and while it is running. If the file contains a version newer than the installed one, PiControl installs the update automatically as soon as GitHub is reachable.
+
+To announce a mandatory update, the maintainer writes the exact target version from `picontrol/VERSION` into `picontrol/IMPORTANT_UPDATE` (for example, `1.0.11`). Leave the file empty when no mandatory update is active. The normal version file must be updated and committed as well.
 
 ## Project files
 
