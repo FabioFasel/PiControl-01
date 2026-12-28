@@ -25,7 +25,9 @@ CAPTURE_DEV = "plughw:2,0"
 MIC_CHANNEL = 0                      
 WHISPER_MODEL = "base"               
 LANGUAGE = "de"
-WHISPER_THREADS = 2\nMIN_FREE_RAM_MB = 1800\nMAX_MODEL_THREADS = 3                   
+WHISPER_THREADS = 2
+MIN_FREE_RAM_MB = 1800
+MAX_MODEL_THREADS = 3                   
 DEBUG = True                         
 OLLAMA_URL = "http://localhost:11434/api/chat"
 OLLAMA_MODEL = "gemma2:2b"
@@ -583,7 +585,8 @@ class Raven(threading.Thread):
         return SYSTEM_PROMPT.replace("@MODEL@", model_info(model))
 
     def options(self, mode, n):
-        return {"num_predict": n, "temperature": 0.6, "num_ctx": mode["ctx"],\n                "num_thread": MAX_MODEL_THREADS}
+        return {"num_predict": n, "temperature": 0.6, "num_ctx": mode["ctx"],
+                "num_thread": MAX_MODEL_THREADS}
 
     def model_ok(self, key):
         m = MODES[key]["model"]
