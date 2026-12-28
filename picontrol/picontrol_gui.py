@@ -68,7 +68,7 @@ def mouse_connected():
     try:
         devices = Path("/proc/bus/input/devices").read_text(encoding="utf-8", errors="ignore")
         for block in devices.split("\n\n"):
-            if re.search(r"Handlers=.*\\bmouse[0-9]+\\b", block):
+            if re.search(r"Handlers=.*\bmouse[0-9]+\b", block):
                 name = re.search(r'^N: Name="([^"]+)"', block, re.MULTILINE)
                 if name and not re.search(r"touch.?screen|virtual", name.group(1), re.IGNORECASE):
                     return True
