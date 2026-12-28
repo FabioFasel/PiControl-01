@@ -382,12 +382,16 @@ class Raven(threading.Thread):
             if not self.voice_download_lock.acquire(blocking=False):
                 return
             try:
-                self.status_note = f"Stimme {LANGUAGE_NAMES[language]} wird vorbereitet …"
-                self.voice_path = str(ensure_voice_files(language))
-                self.status_note = ""
-                self.error = ""
+                while True:
+                    requested = self.language
+                    self.status_note = f"Stimme {LANGUAGE_NAMES[requested]} wird vorbereitet …"
+                    self.voice_path = str(ensure_voice_files(requested))
+                    if requested == self.language:
+                        self.status_note = ""
+                        self.error = ""
+                        break
             except Exception as exc:
-                self.error = f"Stimme {LANGUAGE_NAMES[language]}: {str(exc)[:90]}"
+                self.error = f"Stimme {LANGUAGE_NAMES.get(self.language, 'Deutsch')}: {str(exc)[:90]}"
                 self.status_note = "Stimmen-Download fehlgeschlagen"
             finally:
                 self.voice_download_lock.release()
