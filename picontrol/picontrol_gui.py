@@ -448,6 +448,8 @@ class App:
         self.voice_language = st.get("assistant_language", "de")
         if self.voice_language not in dict(LANGUAGE_OPTIONS):
             self.voice_language = "de"
+        if st.get("assistant_language") != self.voice_language:
+            self.write_settings(assistant_language=self.voice_language)
         self.standby_on = bool(st.get("standby_on", True))
         self.standby_min = st.get("standby_min") if st.get("standby_min") in STANDBY_OPTS else 5
         self.sleeping, self.last_input = False, time.time()
