@@ -486,14 +486,25 @@ class App:
 
     def update_cursor(self):
         present = mouse_connected()
-        if present != self.mouse_present:
-            self.mouse_present = present
-            cursor = "arrow" if present else "none"
-            try:
-                self.root.configure(cursor=cursor)
-                self.cv.configure(cursor=cursor)
-            except tk.TclError:
-                pass
+        self.mouse_present = present
+        cursor = "arrow" if present else "none"
+        # Apply the cursor to every existing widget, including hidden Entry/Toplevel
+        # widgets. Otherwise Tk can briefly show its default pointer over child widgets.
+        try:
+            self.root.option_add("*cursor", cursor)
+            pending = [self.root]
+            while pending:
+                widget = pending.pop()
+                try:
+                    widget.configure(cursor=cursor)
+                except (tk.TclError, TypeError):
+                    pass
+                try:
+                    pending.extend(widget.winfo_children())
+                except tk.TclError:
+                    pass
+        except tk.TclError:
+            pass
         self.cursor_check_at = time.time() + 2.5
 
     def check_important_update_async(self):
