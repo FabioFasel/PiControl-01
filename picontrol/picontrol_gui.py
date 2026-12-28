@@ -1258,33 +1258,15 @@ class App:
             return
         cv, W, H, dt = self.cv, self.w, self.h, datetime.now()
         cv.fade, cv.fade_to = a, BG
-        size = max(24, int(min(W * 0.24, H * 0.36)))
-        sec = max(16, int(size * 0.45))
-        gap = max(24, int(size * 0.22))
+        size = max(24, int(min(W * 0.29, H * 0.58)))
         if not hasattr(self, "saver_main_font"):
             self.saver_main_font = tkfont.Font(root=self.root, family="DejaVu Sans Mono", size=-size, weight="bold")
-            self.saver_sec_font = tkfont.Font(root=self.root, family="DejaVu Sans Mono", size=-sec, weight="bold")
         else:
             self.saver_main_font.configure(size=-size)
-            self.saver_sec_font.configure(size=-sec)
-        main_font, sec_font = self.saver_main_font, self.saver_sec_font
-        main_ascent = main_font.metrics("ascent")
-        sec_ascent = sec_font.metrics("ascent")
-        main_height = main_font.metrics("linespace")
-        sec_height = sec_font.metrics("linespace")
-        main_width = main_font.measure(dt.strftime("%H:%M"))
-        sec_width = sec_font.measure(dt.strftime("%S"))
-        top_offset = min(0, main_ascent - sec_ascent)
-        bottom_offset = max(main_height, main_ascent - sec_ascent + sec_height)
-        top = (H - (bottom_offset - top_offset)) / 2
-        baseline = top - top_offset + main_ascent
-        total_width = main_width + gap + sec_width
-        left = (W - total_width) / 2
-        cv.create_text(left, baseline - main_ascent, text=dt.strftime("%H:%M"), anchor="nw",
-                       fill=TEXT, tags="dyn", font=main_font)
-        cv.create_text(left + main_width + gap, baseline - sec_ascent, text=dt.strftime("%S"), anchor="nw",
-                       fill=ACCENT, tags="dyn", font=sec_font)
+        cv.create_text(W / 2, H / 2, text=dt.strftime("%H:%M"), anchor="center",
+                       fill=TEXT, tags="dyn", font=self.saver_main_font)
 
+    
     def draw_main(self):
         W, H, u, cv, now = self.w, self.h, self.u, self.cv, self.now
         intro = ease_out((now - self.main_t0) / 0.6)
@@ -1834,8 +1816,6 @@ class App:
         if frac > 0.02:
             self.rrect(sx1, sy - 8 * u, sx1 + (sx2 - sx1) * frac, sy + 8 * u, 8 * u, fill=ACCENT)
         kx, r = sx1 + (sx2 - sx1) * frac, 18 * u
-        self.cv.create_oval(kx - r - 8 * u, sy - r - 8 * u, kx + r + 8 * u, sy + r + 8 * u,
-                            outline=mix(CARD2, ACCENT, 0.4), width=3, tags="dyn")
         self.cv.create_oval(kx - r, sy - r, kx + r, sy + r, fill=TEXT, outline=ACCENT, width=4, tags="dyn")
 
         def fn(e):
@@ -2688,19 +2668,19 @@ class App:
                 self.hits.append((x, y + 16 * u, x + cw, y + 80 * u, lambda e, m=m: self.set_standby_min(m)))
         y += h + 14 * u
         up = self.update_info
-        card_h = 126 * u
+        card_h = 148 * u
         self.rrect(x1, y, x2, y + card_h, 24 * u, fill=CARD2, outline=LINE, width=1)
-        self.txt(x1 + 36 * u, y + 34 * u, f"Installierte Version  {VERSION}", TEXT, 22, True, "w")
+        self.txt((x1 + x2) / 2, y + 22 * u, f"Installierte Version  {VERSION}", TEXT, 19, True)
         bw = 250 * u
-        self.pill(x2 - 36 * u - bw, y + 12 * u, x2 - 36 * u, y + 58 * u,
+        self.pill((x1 + x2 - bw) / 2, y + 42 * u, (x1 + x2 + bw) / 2, y + 88 * u,
                   "Prüfe …" if up["busy"] else "Nach Updates suchen",
                   PANEL, DIM if up["busy"] else TEXT,
                   None if up["busy"] else self.check_updates, outline=LINE, size=15)
         msg_col = ACCENT if up["avail"] else DIM
         lines, _ = self.wrap(up.get("msg", ""), x2 - x1 - 72 * u)
-        self.cv.create_text(x1 + 36 * u, y + 82 * u, text="\n".join(lines[:2]),
-                            fill=msg_col, width=x2 - x1 - 72 * u, anchor="nw",
-                            font=self.f(15, False), tags="dyn")
+        self.cv.create_text((x1 + x2) / 2, y + 111 * u, text="\n".join(lines[:2]),
+                            fill=msg_col, width=x2 - x1 - 72 * u, anchor="center",
+                            justify="center", font=self.f(14, False), tags="dyn")
         return y + card_h + 16 * u
 
     def page_power(self, px1, py1, px2, py2):
