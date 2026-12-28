@@ -18,6 +18,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.request
 from pathlib import Path
 
 
@@ -26,6 +27,15 @@ MIC_CHANNEL = 0
 WHISPER_MODEL = "base"               
 LANGUAGE = "de"
 WHISPER_THREADS = 2
+LANGUAGE_CONFIG = {
+    "de": {"whisper": "de", "locale": "de_DE", "voice": "thorsten", "folder": "de/de_DE/thorsten/medium"},
+    "en": {"whisper": "en", "locale": "en_US", "voice": "lessac", "folder": "en/en_US/lessac/medium"},
+    "fr": {"whisper": "fr", "locale": "fr_FR", "voice": "siwis", "folder": "fr/fr_FR/siwis/medium"},
+    "it": {"whisper": "it", "locale": "it_IT", "voice": "paola", "folder": "it/it_IT/paola/medium"},
+}
+LANGUAGE_NAMES = {"de": "Deutsch", "en": "English", "fr": "Français", "it": "Italiano"}
+PIPER_VOICE_REPO = "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0"
+
 MIN_FREE_RAM_MB = 1800
 MAX_MODEL_THREADS = 3  # Leave CPU capacity for the GUI and system                   
 DEBUG = True                         
@@ -36,7 +46,43 @@ sys.path.insert(0, str(BASE))
 _venv_piper = BASE / "venv" / "bin" / "piper"
 PIPER_BIN = str(_venv_piper if _venv_piper.exists() else Path(sys.executable).parent / "piper")
 PIPER_VOICE = str(BASE / "voices" / "de_DE-thorsten-medium.onnx")
-SPEAK_TYPED = True                                   
+SPEAK_TYPED = True
+
+def ensure_voice_files(language):
+    """Ensure both Piper model and configuration exist; download atomically if needed."""
+    language = language if language in LANGUAGE_CONFIG else "de"
+    cfg = LANGUAGE_CONFIG[language]
+    voice_dir = BASE / "voices"
+    voice_dir.mkdir(parents=True, exist_ok=True)
+    filename = f'{cfg["locale"]}-{cfg["voice"]}-medium'
+    model = voice_dir / f"{filename}.onnx"
+    config = voice_dir / f"{filename}.onnx.json"
+    remote_dir = cfg["folder"]
+    for destination, remote_name, minimum_size in (
+        (model, f"{filename}.onnx", 1_000_000),
+        (config, f"{filename}.onnx.json", 1_000),
+    ):
+        if destination.is_file() and destination.stat().st_size >= minimum_size:
+            continue
+        temporary = destination.with_name(destination.name + ".part")
+        temporary.unlink(missing_ok=True)
+        url = f"{PIPER_VOICE_REPO}/{remote_dir}/{remote_name}"
+        request = urllib.request.Request(url, headers={"User-Agent": "PiControl-01"})
+        try:
+            with urllib.request.urlopen(request, timeout=90) as response, temporary.open("wb") as output:
+                while True:
+                    block = response.read(256 * 1024)
+                    if not block:
+                        break
+                    output.write(block)
+            if temporary.stat().st_size < minimum_size:
+                raise RuntimeError(f"Downloaded voice file is incomplete: {remote_name}")
+            os.replace(temporary, destination)
+        except Exception:
+            temporary.unlink(missing_ok=True)
+            raise
+    return model
+                                   
 WEATHER_WORDS = ("wetter", "temperatur", "regnet", "regen", "schneit", "schnee", "sonnig",
                  "wie warm", "wie kalt", "windig", "gewitter")
 WEATHER_PROMPT = (" Beantworte Wetterfragen ausschliesslich mit den uebergebenen Wetterdaten. "
@@ -55,7 +101,7 @@ WAKE_VARIANTS = {"raven", "rave", "raben", "rafen", "reven", "rayven", "rehwen"}
 FILLERS = {"hey", "hallo", "hi", "he", "hej", "ok", "okay"}
 SYSTEM_PROMPT = (
     "Du bist Raven, ein freundlicher Sprachassistent auf einem Raspberry Pi. "
-    "Antworte immer auf Deutsch, klar und verstaendlich. "
+    "Antworte immer auf @LANGUAGE@, klar und verstaendlich. "
     "Verwende keine Listen, keine Sternchen und kein Markdown, "
     "denn deine Antwort wird laut vorgelesen."
 )
@@ -298,6 +344,9 @@ class Raven(threading.Thread):
         self.preload_thread = None
         self.command_hook = None
         self.chat_lock = threading.Lock()
+        self.language = "de"
+        self.voice_path = str(BASE / "voices" / "de_DE-thorsten-medium.onnx")
+        self.voice_download_lock = threading.Lock()
         self.chats = self.load_chats()
         self._start_chat()            
 
@@ -324,7 +373,32 @@ class Raven(threading.Thread):
         return self.pending > 0 or time.time() < self.quiet_until
 
     
+    def set_language(self, language):
+        """Switch speech recognition and download the selected Piper voice in the background."""
+        language = language if language in LANGUAGE_CONFIG else "de"
+        self.language = language
+
+        def job():
+            if not self.voice_download_lock.acquire(blocking=False):
+                return
+            try:
+                self.status_note = f"Stimme {LANGUAGE_NAMES[language]} wird vorbereitet …"
+                self.voice_path = str(ensure_voice_files(language))
+                self.status_note = ""
+                self.error = ""
+            except Exception as exc:
+                self.error = f"Stimme {LANGUAGE_NAMES[language]}: {str(exc)[:90]}"
+                self.status_note = "Stimmen-Download fehlgeschlagen"
+            finally:
+                self.voice_download_lock.release()
+        threading.Thread(target=job, daemon=True, name="RavenVoiceDownload").start()
+
     def run(self):
+        try:
+            self.voice_path = str(ensure_voice_files(self.language))
+        except Exception as exc:
+            self.error = f"Stimme konnte nicht geladen werden: {str(exc)[:90]}"
+            self.voice_path = ""
         try:
             import numpy as np
             import requests
@@ -340,8 +414,8 @@ class Raven(threading.Thread):
             self.error = f"Pakete/Modell: {exc}"[:120]
             self.state = "idle"
             return
-        if not Path(PIPER_VOICE).exists():
-            self.error = "Piper-Stimme fehlt"
+        if not self.voice_path or not Path(self.voice_path).exists():
+            self.error = "Piper-Stimme fehlt oder konnte nicht geladen werden"
         threading.Thread(target=self.synth_loop, daemon=True).start()
         threading.Thread(target=self.play_loop, daemon=True).start()
         self.state = "idle"
@@ -474,7 +548,7 @@ class Raven(threading.Thread):
             return ""
         audio = (audio / peak * 0.9).astype(np.float32)
         t0 = time.time()
-        segs, _ = self.stt.transcribe(audio, language=LANGUAGE, beam_size=1, temperature=0.0,
+        segs, _ = self.stt.transcribe(audio, language=LANGUAGE_CONFIG.get(self.language, LANGUAGE_CONFIG['de'])['whisper'], beam_size=1, temperature=0.0,
                                       without_timestamps=True, vad_filter=True,
                                       vad_parameters={"min_silence_duration_ms": 500},
                                       condition_on_previous_text=False, no_speech_threshold=0.6)
@@ -582,7 +656,8 @@ class Raven(threading.Thread):
         return self.cur_mode()["model"]
 
     def system_for(self, model):
-        return SYSTEM_PROMPT.replace("@MODEL@", model_info(model))
+        prompt = SYSTEM_PROMPT.replace("@LANGUAGE@", LANGUAGE_NAMES.get(self.language, "Deutsch"))
+        return prompt.replace("@MODEL@", model_info(model))
 
     def options(self, mode, n):
         return {"num_predict": n, "temperature": 0.6, "num_ctx": mode["ctx"],
@@ -865,7 +940,7 @@ class Raven(threading.Thread):
             fd, path = tempfile.mkstemp(prefix="raven_", suffix=".wav")
             os.close(fd)
             try:
-                subprocess.run([PIPER_BIN, "-m", PIPER_VOICE, "-f", path], input=s, text=True,
+                subprocess.run([PIPER_BIN, "-m", self.voice_path, "-f", path], input=s, text=True,
                                capture_output=True, timeout=60)
                 if os.path.getsize(path) < 100:
                     raise RuntimeError("Piper hat keinen Ton erzeugt")
