@@ -2447,7 +2447,7 @@ class App:
                     else:
                         self.hits[idx] = (hx1, -10000, hx2, -9999, hfn)
         self.register_gear_scroll(x1, y1, x2, y2, content_bottom)
-        self.cv.create_rectangle(x1 - 2 * u, py1 + 10 * u, x2 + 2 * u, y1,
+        self.cv.create_rectangle(x1 - 2 * u, py1, x2 + 2 * u, y1,
                                  fill=PANEL, outline="", tags="dyn")
         self.cv.create_rectangle(x1 - 2 * u, y2, x2 + 2 * u, py2,
                                  fill=PANEL, outline="", tags="dyn")
