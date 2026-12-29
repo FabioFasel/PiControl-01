@@ -57,6 +57,12 @@ CURRENT_WORDS = (
     "oggi", "attuale", "attuali", "ultime", "ultimi", "notizie", "in questo momento",
 )
 NEWS_WORDS = ("nachrichten", "news", "schlagzeilen", "meldungen", "breaking news")
+TRANSIT_WORDS = ("fahrplan", "zugverbindung", "zugverbindungen", "zug", "bus", "abfahrt", "ankunft", "gleisänderung", "zugausfall", "verspätung", "verspaetung", "public transport", "train times", "departure", "horaire", "retard", "treno", "orario")
+AIR_WORDS = ("luftqualität", "luftqualitaet", "luftverschmutzung", "feinstaub", "ozon", "pollen", "pollenflug", "air quality", "particulate matter", "qualité de l'air", "qualita dell'aria")
+ENERGY_WORDS = ("strompreis", "strompreise", "stromverbrauch", "stromproduktion", "energieproduktion", "strommix", "solarenergie", "wasserkraft", "energieversorgung", "electricity price", "power generation", "prix électricité", "energia elettrica")
+HAZARD_WORDS = ("lawine", "lawinengefahr", "lawinenwarnung", "hochwasser", "überschwemmung", "ueberschwemmung", "waldbrandgefahr", "naturgefahr", "unwetterwarnung", "avalanche", "flood warning", "valanga", "alluvione")
+EV_WORDS = ("ladestation", "ladestationen", "ladesäule", "ladesaeule", "elektroauto laden", "e-auto laden", "elektromobilität", "ladepunkt", "charging station", "ev charger", "borne de recharge", "colonnina")
+SPECIALIST_KINDS = {"stocks", "traffic", "transit", "air", "energy", "hazards", "emobility", "news"}
 
 _EMAIL_RE = re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.I)
 _URL_RE = re.compile(r"https?://\S+", re.I)
@@ -105,21 +111,23 @@ class _PageText(HTMLParser):
 
 
 def detect_query_type(question: str) -> str | None:
-    """Choose a specialist route or general web search from the current message only."""
+    """Route the current message only; never inspect chat history or profile data."""
     text = (question or "").casefold()
-    if any(word in text for word in STOCK_WORDS):
-        return "stocks"
-    if any(word in text for word in TRAFFIC_WORDS):
-        return "traffic"
+    for kind, words in (
+        ("stocks", STOCK_WORDS), ("traffic", TRAFFIC_WORDS),
+        ("transit", TRANSIT_WORDS), ("air", AIR_WORDS),
+        ("energy", ENERGY_WORDS), ("hazards", HAZARD_WORDS),
+        ("emobility", EV_WORDS), ("news", NEWS_WORDS),
+    ):
+        if any(word in text for word in words):
+            return kind
     if re.search(r"\b(?:a|n|e)\s?\d{1,3}\b", text) and any(
         marker in text for marker in ("auf der", "zwischen", "autobahn", "on the", "between", "sur l", "sulla")
     ):
         return "traffic"
     if re.search(r"\b(?:suche|such)\s+(?:bitte\s+)?(?:im internet|im web)\b", text):
         return "web"
-    if any(word in text for word in EXPLICIT_SEARCH):
-        return "web"
-    if any(word in text for word in CURRENT_WORDS):
+    if any(word in text for word in EXPLICIT_SEARCH) or any(word in text for word in CURRENT_WORDS):
         return "web"
     return None
 
@@ -264,12 +272,12 @@ class InternetTools:
         if not query:
             raise InternetSearchError(self._message("ask"))
         suffixes = {
-            "de": {"stocks": "Aktienkurs Börse SIX Swiss Exchange Kurs", "traffic": "Verkehrslage Schweiz Stau TCS SRF"},
-            "en": {"stocks": "Swiss stock quote SIX Swiss Exchange share price", "traffic": "Switzerland road traffic congestion TCS"},
-            "fr": {"stocks": "cours action Suisse SIX Swiss Exchange", "traffic": "trafic routier Suisse bouchon TCS"},
-            "it": {"stocks": "quotazione azione Svizzera SIX Swiss Exchange", "traffic": "traffico stradale Svizzera ingorgo TCS"},
+            "de": {"stocks":"Aktienkurs Schweiz SIX Swiss Exchange","traffic":"Verkehrslage Schweiz Stau TCS SRF","transit":"Schweiz Fahrplan Abfahrten Verspätungen transport.opendata.ch SBB","air":"Schweiz aktuelle Luftqualität Feinstaub Ozon Pollen BAFU MeteoSchweiz","energy":"Schweiz Strompreise Stromproduktion Energiedashboard","hazards":"Schweiz Naturgefahren Warnungen MeteoSchweiz SLF BAFU","emobility":"Schweiz Ladestationen Elektroauto laden öffentliche Daten","news":"Schweiz aktuelle Nachrichten"},
+            "en": {"stocks":"Swiss stock quote SIX","traffic":"Switzerland road traffic TCS","transit":"Switzerland public transport departures delays transport.opendata.ch","air":"Switzerland air quality pollen FOEN MeteoSwiss","energy":"Switzerland electricity prices production energy dashboard","hazards":"Switzerland natural hazard alerts avalanche flood MeteoSwiss SLF","emobility":"Switzerland EV charging stations open data","news":"Switzerland latest news"},
+            "fr": {"stocks":"cours action Suisse SIX","traffic":"trafic routier Suisse TCS","transit":"Suisse horaires transports publics retards transport.opendata.ch","air":"Suisse qualité air pollen OFEV MétéoSuisse","energy":"Suisse prix électricité production énergie","hazards":"Suisse alertes dangers naturels avalanche crue","emobility":"Suisse bornes recharge voiture électrique","news":"Suisse actualités"},
+            "it": {"stocks":"quotazione azione Svizzera SIX","traffic":"traffico stradale Svizzera TCS","transit":"Svizzera orari trasporto pubblico ritardi transport.opendata.ch","air":"Svizzera qualità aria pollini UFAM MeteoSvizzera","energy":"Svizzera prezzi elettricità produzione energia","hazards":"Svizzera allerte pericoli naturali valanghe alluvioni","emobility":"Svizzera colonnine ricarica auto elettrica","news":"Svizzera notizie"},
         }
-        if kind in {"stocks", "traffic"}:
+        if kind in SPECIALIST_KINDS:
             return f"{query} {suffixes[self.language][kind]}"
         return query
 
@@ -343,7 +351,7 @@ class InternetTools:
 
     def research(self, question: str, kind: str = "web") -> str:
         """Return bounded source material and retrieval metadata for Raven's local model."""
-        if kind not in {"web", "stocks", "traffic"}:
+        if kind not in {"web"} | SPECIALIST_KINDS:
             raise ValueError("Unsupported research category")
         query = self._query_for(question, kind)
         cache_key = (kind, query.casefold(), self.language)
@@ -352,12 +360,12 @@ class InternetTools:
             cached = self._cache.get(cache_key)
             if cached and now - cached[0] < CACHE_SECONDS:
                 return cached[1]
-        news = kind == "web" and any(word in question.casefold() for word in NEWS_WORDS)
+        news = kind == "news" or (kind == "web" and any(word in question.casefold() for word in NEWS_WORDS))
         results = self._search(query, news=news)
         if not results:
             raise InternetSearchError(self._message("no_results"))
         results = results[:MAX_RESULTS]
-        should_read_pages = kind in {"stocks", "traffic"} or any(
+        should_read_pages = kind in SPECIALIST_KINDS or any(
             len(_clean_snippet(item.get("body", item.get("snippet", "")))) < 150 for item in results[:2]
         )
         page_texts = {}
@@ -369,8 +377,7 @@ class InternetTools:
                     if text:
                         page_texts[url] = text
         fetched_at = _local_timestamp()
-        category = {"web": "Allgemeine Websuche", "stocks": "Börsenrecherche",
-                    "traffic": "Verkehrsrecherche"}[kind]
+        category = {"web":"Allgemeine Websuche","stocks":"Börsenrecherche","traffic":"Strassenverkehr","transit":"Öffentlicher Verkehr","air":"Luftqualität und Pollen","energy":"Energie und Strom","hazards":"Naturgefahren","emobility":"Elektromobilität","news":"Nachrichten"}[kind]
         lines = [
             f"{category}. Suchanfrage: {query}",
             f"Abrufzeit auf diesem Gerät: {fetched_at}. Es wurden höchstens {MAX_RESULTS} Suchtreffer ausgewertet.",
