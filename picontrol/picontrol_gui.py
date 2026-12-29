@@ -1068,6 +1068,7 @@ class App:
         # Fixed interface copy is centralized in i18n.py for fast language switching.
         # Translation entries are loaded from the installed picontrol/i18n.py module.
         # Catalog changes are included in the matching pre-release archive.
+        # English is also the default for Raven speech recognition and voice output.
         try:
             from i18n import translate
         except ImportError:
