@@ -7,6 +7,7 @@ on:
       - development
     paths:
       - "picontrol/picontrol_gui.py"
+      - "picontrol/i18n.py"
       - "picontrol/raven_core.py"
       - "picontrol/update_manager.py"
       - "picontrol/VERSION"
