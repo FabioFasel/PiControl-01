@@ -321,14 +321,16 @@ class InternetTools:
                 for evse in item.get("evses") or []:
                     key = (str(item.get("country_code")), str(item.get("party_id")),
                            str(item.get("id")), str(evse.get("uid") or evse.get("evse_id")))
-                    if key in status_map:
+                    if key in status_map and status_map[key][0]:
                         evse["status"], evse["last_updated"] = status_map[key]
         except Exception:
             pass
         def availability(item):
             evses = item.get("evses") or []
-            available = sum(1 for evse in evses if str(evse.get("status", "")).upper() == "AVAILABLE")
-            return available, len(evses)
+            statuses = [str(evse.get("status", "")).upper() for evse in evses]
+            available = sum(1 for status in statuses if status == "AVAILABLE")
+            known = sum(1 for status in statuses if status in {"AVAILABLE", "CHARGING", "OUTOFORDER", "BLOCKED", "REMOVED", "UNKNOWN"})
+            return available, len(evses), known
         matches.sort(key=lambda item: (availability(item)[0], availability(item)[1]), reverse=True)
         lines = [
             f"Quelle: Bundesamt für Energie, Recharge my car / ich-tanke-strom.ch ({city}).",
@@ -337,14 +339,15 @@ class InternetTools:
         ]
         for item in matches[:5]:
             evses = item.get("evses") or []
-            available, total = availability(item)
+            available, total, known = availability(item)
             powers = [
                 connector.get("max_electric_power")
                 for evse in evses for connector in (evse.get("connectors") or [])
                 if connector.get("max_electric_power") is not None
             ]
             power = f", max. {max(powers) / 1000:.0f} kW" if powers else ""
-            status = f"{available} von {total} Ladepunkten als verfügbar gemeldet" if total else "Verfügbarkeit nicht angegeben"
+            status = (f"{available} von {known} gemeldeten Ladepunkten verfügbar (insgesamt {total})"
+                      if known else "Status/Verfügbarkeit nicht gemeldet")
             updated = item.get("last_updated") or "Zeitpunkt nicht angegeben"
             lines.append(
                 f"{item.get('name') or 'Ladestation'}, {item.get('address') or ''}, {item.get('city') or city}: "
