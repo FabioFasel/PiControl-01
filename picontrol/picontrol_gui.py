@@ -2320,7 +2320,7 @@ class App:
         log = rv.log[-40:] if rv else []
         welcome = not log
         if welcome:
-            log = [{"role": "assistant", "text": f"Hallo {self.user_name}! Ich bin Raven. Sag „Raven“ oder tippe deine Frage."}]
+            log = [{"role": "assistant", "text": self.tr("Hello {name}! I am Raven. Say “Raven” or type your question.").format(name=self.user_name)}]
         padx, padv, lh, gap = 20 * u, 12 * u, self.cfont.metrics("linespace"), 14 * u
         maxw, blocks = int((px2 - px1) * 0.58), []
         for m in log:
