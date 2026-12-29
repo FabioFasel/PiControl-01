@@ -344,7 +344,7 @@ class Raven(threading.Thread):
         self.preload_thread = None
         self.command_hook = None
         self.chat_lock = threading.Lock()
-        self.language = "de"
+        self.language = "en"
         self.voice_path = str(BASE / "voices" / "de_DE-thorsten-medium.onnx")
         self.voice_download_lock = threading.Lock()
         self.chats = self.load_chats()
