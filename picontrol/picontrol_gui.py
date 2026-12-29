@@ -1135,6 +1135,7 @@ class App:
         return translate(text, self.voice_language)
 
     def format_date(self, dt):
+        """Render the calendar date in the currently selected interface language."""
         day = self.tr(DAYS[dt.weekday()])
         month = self.tr(MONTHS[dt.month - 1])
         if self.voice_language == "en":
