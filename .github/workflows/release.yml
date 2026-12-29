@@ -1,11 +1,15 @@
-name: Auto Release on Version Bump
+name: Tag versions and publish releases
 
 on:
   push:
     branches:
       - main
+      - development
     paths:
+      - ".github/workflows/release.yml"
       - "picontrol/picontrol_gui.py"
+      - "picontrol/raven_core.py"
+      - "picontrol/update_manager.py"
       - "picontrol/VERSION"
 
 permissions:
@@ -20,18 +24,28 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Read current version from picontrol/VERSION
+      - name: Read and validate version
         id: ver
         run: |
-          python3 - <<'EOF'
-          import os, pathlib
-          ver = pathlib.Path("picontrol/VERSION").read_text(encoding="utf-8").strip().lstrip("v")
-          if not ver:
+          python3 - <<'PY'
+          import os
+          import pathlib
+          import re
+
+          raw = pathlib.Path("picontrol/VERSION").read_text(encoding="utf-8").strip().lstrip("v")
+          if not raw:
               raise SystemExit("Version in picontrol/VERSION is empty")
-          tag = f"v{ver}"
-          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-              out.write(f"tag={tag}\n")
-          EOF
+
+          normalized = re.sub(r"\s+", "-", raw).replace("_", "-").lower()
+          if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)*(?:-[a-z0-9]+(?:[.-][a-z0-9]+)*)?", normalized):
+              raise SystemExit(f"Invalid version: {raw}")
+
+          labels = set(re.findall(r"[a-z]+", normalized))
+          prerelease = bool(labels & {"alpha", "beta", "rc", "dev"})
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"tag=v{normalized}\n")
+              out.write(f"prerelease={'true' if prerelease else 'false'}\n")
+          PY
 
       - name: Check if tag already exists
         id: tag_check
@@ -42,18 +56,20 @@ jobs:
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Create and push git tag
-        if: steps.tag_check.outputs.exists == 'false'
+      - name: Create or refresh version tag
+        if: steps.ver.outputs.prerelease == 'true' || steps.tag_check.outputs.exists == 'false'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag "${{ steps.ver.outputs.tag }}"
-          git push origin "${{ steps.ver.outputs.tag }}"
+          git tag -f "${{ steps.ver.outputs.tag }}"
+          git push --force origin "${{ steps.ver.outputs.tag }}"
 
-      - name: Create GitHub Release
-        if: steps.tag_check.outputs.exists == 'false'
+      - name: Publish GitHub Release
+        if: steps.ver.outputs.prerelease == 'true' || steps.tag_check.outputs.exists == 'false'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
-          name: ${{ steps.ver.outputs.tag }}
+          name: PiControl 01 ${{ steps.ver.outputs.tag }}
+          prerelease: ${{ steps.ver.outputs.prerelease }}
+          make_latest: ${{ steps.ver.outputs.prerelease == 'false' }}
           generate_release_notes: true
