@@ -274,7 +274,7 @@ class InternetTools:
     def _charging_stations(self, question: str) -> str | None:
         """Query the Swiss Federal Office of Energy's public charging-station API."""
         match = re.search(
-            r"\\b(?:in|bei|near|à|a)\\s+([A-ZÄÖÜ][\\wäöüÄÖÜ' -]{1,45}?)(?:[?.!,]|$)",
+            r"\b(?:in|bei|near|à|a)\s+([A-ZÄÖÜ][\wäöüÄÖÜ' -]{1,45}?)(?:[?.!,]|$)",
             question, re.I,
         )
         if not match:
@@ -318,7 +318,7 @@ class InternetTools:
                 f"{status}{power}. Letzte Standortänderung: {updated}."
             )
         lines.append("Die Verfügbarkeit kann sich kurzfristig ändern; prüfe den Status vor der Anfahrt.")
-        return "\\n".join(lines)
+        return "\n".join(lines)
 
     def _pollen_measurements(self, question: str) -> str | None:
         """Read MeteoSwiss hourly pollen observations for a named Swiss station."""
