@@ -10,6 +10,7 @@ It brings these tools together in one simple screen:
 - Volume and screen brightness controls
 - Wi-Fi settings
 - RavenAI voice assistant with automatic voice downloads (German, English, French and Italian)
+- Accountless web research for current information, shares and Swiss road traffic
 - System settings and software updates
 
 ## Documentation
@@ -37,6 +38,8 @@ picontrol/
 ├── picontrol_gui.py
 ├── raven_core.py
 ├── wetter.py
+├── internet_tools.py
+├── requirements-web.txt
 ├── update_manager.py
 ├── VERSION
 └── pi_control_logo.png
