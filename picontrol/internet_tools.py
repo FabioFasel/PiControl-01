@@ -67,7 +67,7 @@ _PRIVATE_PHRASES = (
     r"\bich\s+(?:heisse|heiße|wohne|lebe)\b[^,.;!?]*",
     r"\bmy\s+(?:name|address|phone number|email|password|account number)\b[^,.;!?]*",
     r"\bi\s+(?:am|live at|live in)\b[^,.;!?]*",
-    r"\b[\wäöüß.-]{3,}\s+(?:strasse|straße|street|road|weg|gasse|platz|allee)\s+\d+[a-z]?\b",
+    r"\b[\wäöüß.-]*(?:strasse|straße|street|road|weg|gasse|platz|allee)\s+\d+[a-z]?\b",
 )
 
 
@@ -115,6 +115,8 @@ def detect_query_type(question: str) -> str | None:
         marker in text for marker in ("auf der", "zwischen", "autobahn", "on the", "between", "sur l", "sulla")
     ):
         return "traffic"
+    if re.search(r"\b(?:suche|such)\s+(?:bitte\s+)?(?:im internet|im web)\b", text):
+        return "web"
     if any(word in text for word in EXPLICIT_SEARCH):
         return "web"
     if any(word in text for word in CURRENT_WORDS):
