@@ -22,7 +22,7 @@ class QueryRoutingTests(unittest.TestCase):
         self.assertEqual(detect_query_type("Suche bitte im Internet nach Raspberry Pi Projekten"), "web")
 
     def test_current_news_question(self):
-        self.assertEqual(detect_query_type("Was sind heute die wichtigsten Nachrichten?"), "web")
+        self.assertEqual(detect_query_type("Was sind heute die wichtigsten Nachrichten?"), "news")
 
     def test_public_transport_question(self):
         self.assertEqual(detect_query_type("Wann fährt der nächste Zug nach Bern?"), "transit")
