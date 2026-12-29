@@ -1065,6 +1065,7 @@ class App:
         return (fam, -max(9, int(n * self.u)), "bold" if bold else "normal")
 
     def tr(self, text):
+        # Fixed interface copy is centralized in i18n.py for fast language switching.
         try:
             from i18n import translate
         except ImportError:
