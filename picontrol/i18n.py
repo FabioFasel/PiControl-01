@@ -190,6 +190,48 @@ _TRANSLATIONS["it"].update({
 })
 
 # German source strings are already correct; add common runtime fragments here.
+
+_TRANSLATIONS["en"].update({
+    "Speichern":"Save","Täglich":"Every day","Pausiert":"Paused","Ende ":"Ends ",
+    "So begrüßt dich die Uhr, und so spricht dich RavenAI an.":"This is how the clock greets you and how RavenAI addresses you.",
+    "RavenAI hört zu":"RavenAI is listening","RavenAI ist beschäftigt":"RavenAI is busy",
+    "RavenAI lädt …":"RavenAI is loading…","Nicht installiert: ollama pull ":"Not installed: ollama pull ",
+    "Der Timer ist pausiert.":"The timer is paused.","Der Timer ist nicht pausiert.":"The timer is not paused.",
+    "Der Timer kann höchstens 99 Minuten laufen.":"The timer can run for up to 99 minutes.",
+    "Der Timer läuft weiter.":"The timer is still running.","Die Stoppuhr läuft gerade nicht.":"The stopwatch is not running.",
+    "Die Stoppuhr läuft schon.":"The stopwatch is already running.","Diesen Wecker gibt es nicht.":"That alarm does not exist.",
+    "Du hast keinen Wecker gestellt.":"You have not set an alarm.","Es ist kein Wecker eingeschaltet.":"No alarm is enabled.",
+    "Es läuft gerade kein Timer.":"No timer is currently running.","Du hast schon drei Wecker. Lösche zuerst einen.":"You already have three alarms. Delete one first.",
+    "Alle Wecker wurden":"All alarms were","Der Wecker wurde":"The alarm was","Timer abgelaufen":"Timer finished",
+    "Timer pausiert.":"Timer paused.","Timer abgebrochen.":"Timer cancelled.","Stoppuhr zurückgesetzt.":"Stopwatch reset.",
+    "Zurücksetzen":"Reset","Erzähl mir etwas Spannendes":"Tell me something interesting",
+    "Welchen Wecker meinst du? Sag die Uhrzeit dazu.":"Which alarm do you mean? Tell me the time.",
+    "Dafür fragt RavenAI das Wetter ab. Ausland: „Paris, FR“.":"RavenAI will look up the weather for that. For abroad: “Paris, FR”.",
+    "Du: ":"You: ","Bitte warten …":"Please wait…","Suche …":"Searching…"
+})
+_TRANSLATIONS["fr"].update({
+    "Speichern":"Enregistrer","Täglich":"Tous les jours","Pausiert":"En pause","Ende ":"Fin ",
+    "RavenAI hört zu":"RavenAI écoute","RavenAI ist beschäftigt":"RavenAI est occupé",
+    "RavenAI lädt …":"RavenAI charge…","Nicht installiert: ollama pull ":"Non installé : ollama pull ",
+    "Der Timer ist pausiert.":"Le minuteur est en pause.","Der Timer ist nicht pausiert.":"Le minuteur n’est pas en pause.",
+    "Der Timer kann höchstens 99 Minuten laufen.":"Le minuteur peut durer au maximum 99 minutes.",
+    "Der Timer läuft weiter.":"Le minuteur continue.","Die Stoppuhr läuft gerade nicht.":"Le chronomètre ne tourne pas.",
+    "Die Stoppuhr läuft schon.":"Le chronomètre tourne déjà.","Diesen Wecker gibt es nicht.":"Cette alarme n’existe pas.",
+    "Du hast keinen Wecker gestellt.":"Vous n’avez pas réglé d’alarme.","Es ist kein Wecker eingeschaltet.":"Aucune alarme n’est activée.",
+    "Es läuft gerade kein Timer.":"Aucun minuteur n’est en cours.","Speichern":"Enregistrer","Du: ":"Vous : "
+})
+_TRANSLATIONS["it"].update({
+    "Speichern":"Salva","Täglich":"Ogni giorno","Pausiert":"In pausa","Ende ":"Fine ",
+    "RavenAI hört zu":"RavenAI sta ascoltando","RavenAI ist beschäftigt":"RavenAI è occupato",
+    "RavenAI lädt …":"RavenAI si sta caricando…","Nicht installiert: ollama pull ":"Non installato: ollama pull ",
+    "Der Timer ist pausiert.":"Il timer è in pausa.","Der Timer ist nicht pausiert.":"Il timer non è in pausa.",
+    "Der Timer kann höchstens 99 Minuten laufen.":"Il timer può durare al massimo 99 minuti.",
+    "Der Timer läuft weiter.":"Il timer continua.","Die Stoppuhr läuft gerade nicht.":"Il cronometro non è in funzione.",
+    "Die Stoppuhr läuft schon.":"Il cronometro è già in funzione.","Diesen Wecker gibt es nicht.":"Questa sveglia non esiste.",
+    "Du hast keinen Wecker gestellt.":"Non hai impostato una sveglia.","Es ist kein Wecker eingeschaltet.":"Nessuna sveglia è attiva.",
+    "Es läuft gerade kein Timer.":"Nessun timer è in esecuzione.","Du: ":"Tu: "
+})
+
 def translate(text, language="en"):
     value = str(text)
     lang = language if language in LANGUAGES else "en"
