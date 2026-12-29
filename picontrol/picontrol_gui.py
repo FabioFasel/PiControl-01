@@ -1727,7 +1727,7 @@ class App:
                                outline=ACCENT if run else AMBER, width=14 * u, tags="dyn")
         text = self.fmt_hms(rem)
         self.cv.create_text(ex, cy - 6 * u, text=text, fill=TEXT, font=("DejaVu Sans Mono", -int(R * (0.5 if len(text) <= 5 else 0.36)), "bold"), tags="dyn")
-        sub = "Ende " + (datetime.now() + timedelta(seconds=rem)).strftime("%H:%M") if run else "Pausiert"
+        sub = self.tr("Ende ") + (datetime.now() + timedelta(seconds=rem)).strftime("%H:%M") if run else self.tr("Pausiert")
         self.txt(ex, cy + R * 0.42, sub, DIM if run else AMBER, 18, False)
         self.pill(c1, cy - 50 * u - 36 * u, c2, cy - 50 * u + 36 * u, "Pause" if run else "Weiter", ACCENT, "white",
                   self.tm_pause, outline=ACCENT, size=24)
@@ -2939,7 +2939,7 @@ class App:
         self.txt(cx, cy, "R", "white", int(R * 0.7 / self.u))
         self.txt(cx, H * 0.70, label, col, 28)
         if rv.heard:
-            cv.create_text(cx, H * 0.78, text="Du: " + rv.heard[-140:], fill=TEXT, width=W * 0.8,
+            cv.create_text(cx, H * 0.78, text=self.tr("Du: ") + rv.heard[-140:], fill=TEXT, width=W * 0.8,
                            justify="center", font=self.f(20, False), tags="dyn")
         if rv.answer:
             cv.create_text(cx, H * 0.88, text=rv.answer[-200:], fill=col, width=W * 0.8,
