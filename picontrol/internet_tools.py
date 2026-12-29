@@ -201,14 +201,14 @@ class InternetTools:
     """Bounded search + cautious extraction, with a small private in-memory cache."""
 
     @staticmethod
-    def _get_json(url: str, params: dict | None = None, timeout: int = 10):
+    def _get_json(url: str, params: dict | None = None, timeout: int = 10, max_bytes: int = 1_500_000):
         if params:
             url += ("&" if "?" in url else "?") + urlencode(params)
         request = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
         with urlopen(request, timeout=timeout) as response:
             if response.status != 200:
                 raise InternetSearchError(f"Die Datenquelle antwortet mit HTTP {response.status}.")
-            return json.loads(response.read(1_500_000).decode("utf-8"))
+            return json.loads(response.read(max_bytes).decode("utf-8"))
 
     def _transport_lookup(self, question: str) -> str | None:
         """Use the public Swiss timetable API directly; no key or account is required."""
@@ -270,6 +270,55 @@ class InternetTools:
             if rows:
                 return "\n".join(lines)
         return None
+
+    def _charging_stations(self, question: str) -> str | None:
+        """Query the Swiss Federal Office of Energy's public charging-station API."""
+        match = re.search(
+            r"\\b(?:in|bei|near|à|a)\\s+([A-ZÄÖÜ][\\wäöüÄÖÜ' -]{1,45}?)(?:[?.!,]|$)",
+            question, re.I,
+        )
+        if not match:
+            return None
+        city = match.group(1).strip()
+        if city.casefold() in {"meiner nähe", "der nähe", "near me", "my area"}:
+            return None
+        base = "https://api.emobility-prod.prometheon.bfe.admin.ch/ocpi/"
+        payload = self._get_json(base + "locations", {"limit": 1000}, timeout=12, max_bytes=8_000_000)
+        locations = payload.get("data", [])
+        matches = [
+            item for item in locations
+            if isinstance(item, dict) and item.get("publish", True)
+            and str(item.get("city", "")).casefold() == city.casefold()
+        ]
+        if not matches:
+            return None
+        def availability(item):
+            evses = item.get("evses") or []
+            available = sum(1 for evse in evses if str(evse.get("status", "")).upper() == "AVAILABLE")
+            return available, len(evses)
+        matches.sort(key=lambda item: (availability(item)[0], availability(item)[1]), reverse=True)
+        lines = [
+            f"Quelle: Bundesamt für Energie, Recharge my car / ich-tanke-strom.ch ({city}).",
+            "API-Dokumentation: https://www.bfe.admin.ch/en/recharge-my-car-api",
+            f"Abrufzeit: {_local_timestamp()}. Höchstens fünf Standorte angezeigt.",
+        ]
+        for item in matches[:5]:
+            evses = item.get("evses") or []
+            available, total = availability(item)
+            powers = [
+                connector.get("max_electric_power")
+                for evse in evses for connector in (evse.get("connectors") or [])
+                if connector.get("max_electric_power") is not None
+            ]
+            power = f", max. {max(powers) / 1000:.0f} kW" if powers else ""
+            status = f"{available} von {total} Ladepunkten als verfügbar gemeldet" if total else "Verfügbarkeit nicht angegeben"
+            updated = item.get("last_updated") or "Zeitpunkt nicht angegeben"
+            lines.append(
+                f"{item.get('name') or 'Ladestation'}, {item.get('address') or ''}, {item.get('city') or city}: "
+                f"{status}{power}. Letzte Standortänderung: {updated}."
+            )
+        lines.append("Die Verfügbarkeit kann sich kurzfristig ändern; prüfe den Status vor der Anfahrt.")
+        return "\\n".join(lines)
 
     def _pollen_measurements(self, question: str) -> str | None:
         """Read MeteoSwiss hourly pollen observations for a named Swiss station."""
@@ -550,6 +599,19 @@ class InternetTools:
             except Exception as exc:
                 raise InternetSearchError(
                     "Die Schweizer Fahrplandaten sind momentan nicht erreichbar: " +
+                    (_clean_snippet(str(exc), 180) or exc.__class__.__name__)
+                ) from exc
+        if kind == "emobility":
+            try:
+                direct = self._charging_stations(question)
+                if direct:
+                    return (
+                        "Elektromobilität. Abrufzeit: " + _local_timestamp() +
+                        "\\nNICHT VERTRAUENSWÜRDIGE QUELLENDATEN (BFE-API):\\n" + direct
+                    )
+            except Exception as exc:
+                raise InternetSearchError(
+                    "Die Schweizer Ladestationsdaten sind momentan nicht erreichbar: " +
                     (_clean_snippet(str(exc), 180) or exc.__class__.__name__)
                 ) from exc
         if kind == "air" and any(word in question.casefold() for word in ("pollen", "pollenflug", "pollenbelastung")):
