@@ -104,8 +104,8 @@ def _report(callback, message, percent):
         callback(message, max(0, min(100, int(percent))))
 
 
-def _safe_extract_picontrol(archive_path: Path, staging: Path) -> None:
-    prefix = f"{REPOSITORY.split('/')[-1]}-{BRANCH}/picontrol/"
+def _safe_extract_picontrol(archive_path: Path, staging: Path, archive_ref: str) -> None:
+    prefix = f"{REPOSITORY.split('/')[-1]}-{archive_ref}/picontrol/"
     found = False
     with zipfile.ZipFile(archive_path) as archive:
         for info in archive.infolist():
@@ -175,11 +175,18 @@ def _overlay_files(staging: Path, target: Path, rollback: Path) -> None:
         raise
 
 
-def perform_update(progress=None):
-    """Lädt, sichert und aktualisiert die Programmdateien im Installationsordner."""
+def perform_update(progress=None, ref=None):
+    """Download and install the exact stable or pre-release tag selected by PiControl."""
     if not TARGET.is_dir():
         raise RuntimeError(f"Der Installationsordner fehlt: {TARGET}")
 
+    archive_ref = str(ref or BRANCH).strip()
+    if not archive_ref or any(not (char.isalnum() or char in "._-") for char in archive_ref):
+        raise RuntimeError("The requested update tag is invalid.")
+    archive_url = (
+        f"https://github.com/{REPOSITORY}/archive/refs/tags/{archive_ref}.zip"
+        if archive_ref != BRANCH else ARCHIVE_URL
+    )
     _report(progress, "Verbindung zu GitHub wird hergestellt …", 5)
     with tempfile.TemporaryDirectory(prefix="picontrol-update-", dir=PROJECT_ROOT) as temp_name:
         temp = Path(temp_name)
@@ -187,7 +194,7 @@ def perform_update(progress=None):
         staging = temp / "picontrol"
         rollback = temp / "rollback"
         request = urllib.request.Request(
-            ARCHIVE_URL,
+            archive_url,
             headers={"User-Agent": "PiControl-01-Updater", "Accept": "application/vnd.github+json"},
         )
         _report(progress, "Neue Programmdateien werden heruntergeladen …", 15)
@@ -204,7 +211,7 @@ def perform_update(progress=None):
                 _report(progress, "Programmdateien werden heruntergeladen …", pct)
 
         _report(progress, "Archiv wird geprüft …", 48)
-        _safe_extract_picontrol(archive_path, staging)
+        _safe_extract_picontrol(archive_path, staging, archive_ref)
 
         BACKUP_ROOT.mkdir(parents=True, exist_ok=True)
         stamp = time.strftime("%Y-%m-%d_%H-%M-%S")
