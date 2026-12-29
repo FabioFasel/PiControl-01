@@ -7,6 +7,7 @@ on:
     paths:
       - "picontrol/picontrol_gui.py"
       - "picontrol/raven_core.py"
+      - "picontrol/update_manager.py"
       - "picontrol/VERSION"
 
 permissions:
@@ -62,23 +63,12 @@ jobs:
           git tag -f "${{ steps.ver.outputs.tag }}"
           git push --force origin "${{ steps.ver.outputs.tag }}"
 
-      - name: Remove release entry for pre-release tag
-        if: steps.ver.outputs.prerelease == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if gh release view "${{ steps.ver.outputs.tag }}" >/dev/null 2>&1; then
-            gh release delete "${{ steps.ver.outputs.tag }}" --yes
-            echo "Removed the GitHub release entry. The Git tag is kept."
-          else
-            echo "No GitHub release entry exists. The Git tag is kept."
-          fi
-
-      - name: Create stable GitHub Release
-        if: steps.ver.outputs.prerelease == 'false' && steps.tag_check.outputs.exists == 'false'
+      - name: Publish GitHub Release
+        if: steps.ver.outputs.prerelease == 'true' || steps.tag_check.outputs.exists == 'false'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
           name: PiControl 01 ${{ steps.ver.outputs.tag }}
-          prerelease: false
+          prerelease: ${{ steps.ver.outputs.prerelease }}
+          make_latest: ${{ steps.ver.outputs.prerelease == 'false' }}
           generate_release_notes: true
