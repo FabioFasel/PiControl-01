@@ -7,6 +7,7 @@ instructions.
 """
 from __future__ import annotations
 
+import csv
 import datetime as _datetime
 import html
 import ipaddress
@@ -270,6 +271,60 @@ class InternetTools:
                 return "\n".join(lines)
         return None
 
+    def _pollen_measurements(self, question: str) -> str | None:
+        """Read MeteoSwiss hourly pollen observations for a named Swiss station."""
+        stations = {
+            "lausanne": ("pls", "Lausanne"), "genf": ("gen", "Genf"),
+            "geneva": ("gen", "Genf"), "genève": ("gen", "Genf"),
+            "bern": ("ber", "Bern"), "berne": ("ber", "Bern"),
+            "zürich": ("zue", "Zürich"), "zurich": ("zue", "Zürich"),
+            "basel": ("bas", "Basel"), "bâle": ("bas", "Basel"),
+            "luzern": ("luz", "Luzern"), "lucerne": ("luz", "Luzern"),
+            "lugano": ("lug", "Lugano"), "neuenburg": ("neu", "Neuenburg"),
+            "neuchâtel": ("neu", "Neuenburg"), "davos": ("dav", "Davos"),
+            "visp": ("vis", "Visp"),
+        }
+        lowered = question.casefold()
+        station = next((value for name, value in stations.items() if re.search(
+            r"(?<![a-zäöü])" + re.escape(name) + r"(?![a-zäöü])", lowered
+        )), None)
+        if not station:
+            return None
+        code, city = station
+        url = (
+            "https://data.geo.admin.ch/ch.meteoschweiz.ogd-pollen/"
+            f"{code}/ogd-pollen_{code}_h_now.csv"
+        )
+        request = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "text/csv"})
+        with urlopen(request, timeout=10) as response:
+            raw = response.read(700_000)
+        decoded = raw.decode("latin-1", errors="replace")
+        try:
+            dialect = csv.Sniffer().sniff(decoded[:4096], delimiters=";,")
+        except csv.Error:
+            dialect = csv.excel
+            dialect.delimiter = ";"
+        rows = list(csv.DictReader(decoded.splitlines(), dialect=dialect))
+        rows = [row for row in rows if row and any(str(v or "").strip() for v in row.values())]
+        if not rows:
+            raise InternetSearchError(f"MeteoSwiss liefert derzeit keine Pollenmesswerte für {city}.")
+        latest = rows[-1]
+        values = []
+        for key, value in latest.items():
+            if key and value and str(value).strip() not in {"", "-", "NA", "nan"}:
+                if key.casefold() not in {"station_abbr", "station", "date", "datum", "time", "zeit"}:
+                    values.append(f"{key}: {str(value).strip()}")
+        if not values:
+            raise InternetSearchError(f"Die Pollenmessstation {city} hat derzeit keine auswertbaren Messwerte.")
+        date_value = next((v for k, v in latest.items() if k and k.casefold() in {"date", "datum", "time", "zeit"}), "nicht angegeben")
+        return (
+            f"Quelle: MeteoSwiss Open Data, Messstation {city} ({code.upper()}) "
+            "(https://opendatadocs.meteoswiss.ch/a-data-groundbased/a7-pollen-stations). "
+            f"Messzeit laut Datensatz: {date_value}. Abrufzeit: {_local_timestamp()}. "
+            "Stündliche gemessene Pollenkonzentrationen: " + "; ".join(values[:12]) +
+            ". Einheit und Pollentyp richten sich nach den Spaltenmetadaten von MeteoSwiss."
+        )
+
     def _stock_quote(self, question: str) -> str | None:
         """Fetch a public Yahoo Finance chart quote for common Swiss shares without credentials."""
         symbols = {
@@ -499,6 +554,20 @@ class InternetTools:
             except Exception as exc:
                 raise InternetSearchError(
                     "Die Schweizer Fahrplandaten sind momentan nicht erreichbar: " +
+                    (_clean_snippet(str(exc), 180) or exc.__class__.__name__)
+                ) from exc
+        if kind == "air" and any(word in question.casefold() for word in ("pollen", "pollenflug", "pollenbelastung")):
+            try:
+                direct = self._pollen_measurements(question)
+                if direct:
+                    return (
+                        "Luftqualität und Pollen. Abrufzeit: " + _local_timestamp() +
+                        "\\nNICHT VERTRAUENSWÜRDIGE QUELLENDATEN (MeteoSwiss-Messdaten):\\n" + direct
+                    )
+            except Exception as exc:
+                # If a requested station feed is unavailable, report it rather than inventing values.
+                raise InternetSearchError(
+                    "Die MeteoSwiss-Pollenmessdaten sind momentan nicht erreichbar: " +
                     (_clean_snippet(str(exc), 180) or exc.__class__.__name__)
                 ) from exc
         if kind == "stocks":
