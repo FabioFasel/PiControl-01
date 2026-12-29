@@ -1066,6 +1066,7 @@ class App:
 
     def tr(self, text):
         # Fixed interface copy is centralized in i18n.py for fast language switching.
+        # Translation entries are loaded from the installed picontrol/i18n.py module.
         try:
             from i18n import translate
         except ImportError:
