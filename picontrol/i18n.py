@@ -312,6 +312,38 @@ _TRANSLATIONS["it"].update({
     "Dafür fragt RavenAI das Wetter ab. Ausland: „Paris, FR“.":"RavenAI usa questa località per ottenere il meteo. Per l’estero: «Paris, FR».",
 })
 
+
+_TRANSLATIONS["en"].update({
+    "nmcli ist nicht installiert":"nmcli is not installed","Keine Berechtigung für WLAN-Änderungen":"No permission to change Wi-Fi",
+    "Passwort falsch?":"Incorrect password?","Netzwerk nicht erreichbar":"Network unreachable",
+    "Zeitüberschreitung":"Timed out","Kein WLAN-Adapter gefunden":"No Wi-Fi adapter found",
+    "Verbindung fehlgeschlagen":"Connection failed","Verbindung zu GitHub wird hergestellt …":"Connecting to GitHub…",
+    "Neue Programmdateien werden heruntergeladen …":"Downloading new program files…",
+    "Programmdateien werden heruntergeladen …":"Downloading program files…","Archiv wird geprüft …":"Verifying archive…",
+    "Sicherung wird erstellt …":"Creating backup…","Programmdateien werden aktualisiert …":"Updating program files…",
+    "Update installiert. PiControl startet neu …":"Update installed. PiControl is restarting…",
+})
+_TRANSLATIONS["fr"].update({
+    "nmcli ist nicht installiert":"nmcli n’est pas installé","Keine Berechtigung für WLAN-Änderungen":"Aucune autorisation pour modifier le Wi-Fi",
+    "Passwort falsch?":"Mot de passe incorrect ?","Netzwerk nicht erreichbar":"Réseau inaccessible",
+    "Zeitüberschreitung":"Délai dépassé","Kein WLAN-Adapter gefunden":"Aucun adaptateur Wi-Fi trouvé",
+    "Verbindung fehlgeschlagen":"Échec de la connexion","Verbindung zu GitHub wird hergestellt …":"Connexion à GitHub…",
+    "Neue Programmdateien werden heruntergeladen …":"Téléchargement des nouveaux fichiers…",
+    "Programmdateien werden heruntergeladen …":"Téléchargement des fichiers…","Archiv wird geprüft …":"Vérification de l’archive…",
+    "Sicherung wird erstellt …":"Création de la sauvegarde…","Programmdateien werden aktualisiert …":"Mise à jour des fichiers…",
+    "Update installiert. PiControl startet neu …":"Mise à jour installée. Redémarrage de PiControl…",
+})
+_TRANSLATIONS["it"].update({
+    "nmcli ist nicht installiert":"nmcli non è installato","Keine Berechtigung für WLAN-Änderungen":"Nessuna autorizzazione per modificare il Wi-Fi",
+    "Passwort falsch?":"Password errata?","Netzwerk nicht erreichbar":"Rete non raggiungibile",
+    "Zeitüberschreitung":"Tempo scaduto","Kein WLAN-Adapter gefunden":"Nessun adattatore Wi-Fi trovato",
+    "Verbindung fehlgeschlagen":"Connessione non riuscita","Verbindung zu GitHub wird hergestellt …":"Connessione a GitHub…",
+    "Neue Programmdateien werden heruntergeladen …":"Download dei nuovi file…",
+    "Programmdateien werden heruntergeladen …":"Download dei file…","Archiv wird geprüft …":"Verifica dell’archivio…",
+    "Sicherung wird erstellt …":"Creazione del backup…","Programmdateien werden aktualisiert …":"Aggiornamento dei file…",
+    "Update installiert. PiControl startet neu …":"Aggiornamento installato. Riavvio di PiControl…",
+})
+
 def translate(text, language="en"):
     value = str(text)
     lang = language if language in LANGUAGES else "en"
