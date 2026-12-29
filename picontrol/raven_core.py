@@ -979,14 +979,13 @@ class Raven(threading.Thread):
             if resp is not None and resp.status_code == 404:
                 self.error = f"Modell fehlt: ollama pull {mode['model']}"[:120]
                 if content != question and internet_tools is not None:
-                    source_lines = [
-                        line for line in content.splitlines()
-                        if line.startswith(("Quelle ", "Domain:", "URL:", "Suchausschnitt:",
-                                            "Abrufzeit auf diesem Gerät:", "Vom Suchdienst"))
-                    ]
+                    marker = "BEGINN NICHT VERTRAUENSWÜRDIGE QUELLENDATEN"
+                    raw_data = content.split(marker, 1)[1] if marker in content else content
+                    raw_data = raw_data.split("ENDE NICHT VERTRAUENSWÜRDIGE QUELLENDATEN", 1)[0]
                     fallback = (
-                        "Ich habe Webquellen gefunden, kann sie aber ohne installiertes "
-                        "Sprachmodell nicht zusammenfassen. " + " ".join(source_lines[:16])
+                        "Ich habe Webdaten gefunden, kann sie aber ohne installiertes "
+                        "Sprachmodell nicht zusammenfassen. Hier sind die Rohdaten mit Quelle: "
+                        + raw_data.strip()
                     )
                     entry["text"] = self.answer = fallback[:1800]
                 else:
