@@ -251,6 +251,30 @@ _TRANSLATIONS["it"].update({
     "So begrüßt dich die Uhr, und so spricht dich RavenAI an.":"Ecco come ti saluta l’orologio e come ti chiama RavenAI.",
 })
 
+
+_TRANSLATIONS["en"].update({
+    "Gute Nacht":"Good night","Guten Morgen":"Good morning","Guten Tag":"Hello","Guten Abend":"Good evening",
+    "Mo":"Mon","Di":"Tue","Mi":"Wed","Do":"Thu","Fr":"Fri","Sa":"Sat","So":"Sun",
+    "Mo–Fr":"Mon–Fri","Wochenende":"Weekend","Einmalig":"Once","Stumm":"Muted","Aktiv":"Active",
+    "Optionen":"Settings","Bis bald, ":"See you soon, ",
+    "See you soon, {name}! RavenAI will wait until you start it again.":"See you soon, {name}! RavenAI will wait until you start it again.",
+})
+_TRANSLATIONS["de"].update({
+    "See you soon, {name}! RavenAI will wait until you start it again.":"Bis bald, {name}! RavenAI wartet, bis du ihn wieder startest.",
+})
+_TRANSLATIONS["fr"].update({
+    "Gute Nacht":"Bonne nuit","Guten Morgen":"Bonjour","Guten Tag":"Bonjour","Guten Abend":"Bonsoir",
+    "Mo":"Lun","Di":"Mar","Mi":"Mer","Do":"Jeu","Fr":"Ven","Sa":"Sam","So":"Dim",
+    "Mo–Fr":"Lun–Ven","Wochenende":"Week-end","Einmalig":"Une fois","Stumm":"Muet","Aktiv":"Actif",
+    "Optionen":"Paramètres","See you soon, {name}! RavenAI will wait until you start it again.":"À bientôt, {name} ! RavenAI attendra votre prochain démarrage.",
+})
+_TRANSLATIONS["it"].update({
+    "Gute Nacht":"Buona notte","Guten Morgen":"Buongiorno","Guten Tag":"Buongiorno","Guten Abend":"Buonasera",
+    "Mo":"Lun","Di":"Mar","Mi":"Mer","Do":"Gio","Fr":"Ven","Sa":"Sab","So":"Dom",
+    "Mo–Fr":"Lun–Ven","Wochenende":"Fine settimana","Einmalig":"Una volta","Stumm":"Muto","Aktiv":"Attivo",
+    "Optionen":"Impostazioni","See you soon, {name}! RavenAI will wait until you start it again.":"A presto, {name}! RavenAI attenderà il tuo prossimo avvio.",
+})
+
 def translate(text, language="en"):
     value = str(text)
     lang = language if language in LANGUAGES else "en"
