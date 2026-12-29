@@ -56,8 +56,19 @@ jobs:
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Check if the GitHub release already exists
+        id: release_check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "${{ steps.ver.outputs.tag }}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Create or refresh version tag
-        if: steps.ver.outputs.prerelease == 'true' || steps.tag_check.outputs.exists == 'false'
+        if: steps.ver.outputs.prerelease == 'true' || steps.tag_check.outputs.exists == 'false' || steps.release_check.outputs.exists == 'false'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -65,7 +76,7 @@ jobs:
           git push --force origin "${{ steps.ver.outputs.tag }}"
 
       - name: Publish GitHub Release
-        if: steps.ver.outputs.prerelease == 'true' || steps.tag_check.outputs.exists == 'false'
+        if: steps.ver.outputs.prerelease == 'true' || steps.tag_check.outputs.exists == 'false' || steps.release_check.outputs.exists == 'false'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
