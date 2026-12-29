@@ -68,7 +68,7 @@ jobs:
           fi
 
       - name: Create or refresh version tag
-        if: steps.ver.outputs.prerelease == 'true' || steps.tag_check.outputs.exists == 'false' || steps.release_check.outputs.exists == 'false'
+        if: steps.ver.outputs.prerelease == 'true' || steps.tag_check.outputs.exists == 'false' || steps.release_check.outputs.exists == 'false' || contains(github.event.head_commit.message, '[refresh-release]')
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -76,7 +76,7 @@ jobs:
           git push --force origin "${{ steps.ver.outputs.tag }}"
 
       - name: Publish GitHub Release
-        if: steps.ver.outputs.prerelease == 'true' || steps.tag_check.outputs.exists == 'false' || steps.release_check.outputs.exists == 'false'
+        if: steps.ver.outputs.prerelease == 'true' || steps.tag_check.outputs.exists == 'false' || steps.release_check.outputs.exists == 'false' || contains(github.event.head_commit.message, '[refresh-release]')
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
