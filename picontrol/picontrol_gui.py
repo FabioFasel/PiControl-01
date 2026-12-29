@@ -294,12 +294,15 @@ def check_github_update(channel="stable"):
             if not isinstance(release, dict) or release.get("draft"):
                 continue
             is_prerelease = bool(release.get("prerelease"))
-            if channel == "stable" and is_prerelease:
-                continue
             tag = str(release.get("tag_name") or "").strip()
             if not tag:
                 continue
             version = tag[1:] if tag.lower().startswith("v") else tag
+            is_alpha_or_beta = bool(re.search(r"-(alpha|beta)(?:[.-][0-9]+)?$", version, re.IGNORECASE))
+            if channel == "stable" and is_prerelease:
+                continue
+            if channel == "beta" and is_prerelease and not is_alpha_or_beta:
+                continue
             candidates.append((parse_version(version), version, tag, release.get("html_url", "")))
 
         if not candidates:
@@ -309,7 +312,7 @@ def check_github_update(channel="stable"):
 
         _, latest, tag, release_url = max(candidates, key=lambda item: item[0])
         if parse_version(latest) > parse_version(VERSION):
-            label = "Testversion" if channel == "beta" and "-" in latest else "Update"
+            label = "Testversion" if channel == "beta" and re.search(r"-(alpha|beta)", latest, re.IGNORECASE) else "Update"
             return True, latest, release_url, f"{label} verfügbar: {latest}", tag
         return True, latest, release_url, "Du bist auf dem neuesten Stand.", tag
     except Exception as exc:
