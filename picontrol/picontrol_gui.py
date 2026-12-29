@@ -61,6 +61,7 @@ VERSION = read_version()
 GITHUB_REPO = "FabioFasel/PiControl-01"
 LANGUAGE_OPTIONS = (("de", "Deutsch"), ("en", "English"), ("fr", "Français"), ("it", "Italiano"))
 IMPORTANT_UPDATE_URL = f"https://raw.githubusercontent.com/{GITHUB_REPO}/main/picontrol/IMPORTANT_UPDATE"
+GITHUB_RELEASES_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases?per_page=50"
 
 
 def mouse_connected():
@@ -271,20 +272,48 @@ def parse_version(v):
     return core + (1, 0, 0)
 
 
-def check_github_update():
-    """Vergleicht die installierte Version mit picontrol/VERSION auf GitHub."""
-    url = f"https://raw.githubusercontent.com/{GITHUB_REPO}/main/picontrol/VERSION"
-    req = urllib.request.Request(url, headers={"User-Agent": "PiControl-GUI"})
+def check_github_update(channel="stable"):
+    """Return the newest release allowed by the selected update channel."""
+    channel = "beta" if channel == "beta" else "stable"
+    req = urllib.request.Request(
+        GITHUB_RELEASES_URL,
+        headers={
+            "User-Agent": "PiControl-GUI",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+        },
+    )
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            latest = resp.read().decode("utf-8").strip()
-        if not latest:
-            return False, "", "", "GitHub liefert keine Versionsnummer."
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            releases = json.loads(resp.read().decode("utf-8"))
+        if not isinstance(releases, list):
+            raise RuntimeError("GitHub hat eine ungültige Release-Liste geliefert.")
+
+        candidates = []
+        for release in releases:
+            if not isinstance(release, dict) or release.get("draft"):
+                continue
+            is_prerelease = bool(release.get("prerelease"))
+            if channel == "stable" and is_prerelease:
+                continue
+            tag = str(release.get("tag_name") or "").strip()
+            if not tag:
+                continue
+            version = tag[1:] if tag.lower().startswith("v") else tag
+            candidates.append((parse_version(version), version, tag, release.get("html_url", "")))
+
+        if not candidates:
+            if channel == "beta":
+                return True, "", "", "Noch keine Alpha-/Beta-Version veröffentlicht.", ""
+            return False, "", "", "GitHub hat noch keine stabile Version veröffentlicht.", ""
+
+        _, latest, tag, release_url = max(candidates, key=lambda item: item[0])
         if parse_version(latest) > parse_version(VERSION):
-            return True, latest, f"https://github.com/{GITHUB_REPO}/tree/main", f"Update verfügbar: {latest}"
-        return True, latest, f"https://github.com/{GITHUB_REPO}/tree/main", "Du bist auf dem neuesten Stand."
+            label = "Testversion" if channel == "beta" and "-" in latest else "Update"
+            return True, latest, release_url, f"{label} verfügbar: {latest}", tag
+        return True, latest, release_url, "Du bist auf dem neuesten Stand.", tag
     except Exception as exc:
-        return False, "", "", f"Update-Prüfung fehlgeschlagen: {str(exc)[:100]}"
+        return False, "", "", f"Update-Prüfung fehlgeschlagen: {str(exc)[:100]}", ""
 
 
 def _iw_scan_fallback():
@@ -450,6 +479,10 @@ class App:
             self.voice_language = "de"
         if st.get("assistant_language") != self.voice_language:
             self.write_settings(assistant_language=self.voice_language)
+        self.update_channel = st.get("update_channel", "stable")
+        if self.update_channel not in ("stable", "beta"):
+            self.update_channel = "stable"
+            self.write_settings(update_channel=self.update_channel)
         self.standby_on = bool(st.get("standby_on", True))
         self.standby_min = st.get("standby_min") if st.get("standby_min") in STANDBY_OPTS else 5
         self.sleeping, self.last_input = False, time.time()
@@ -653,14 +686,14 @@ class App:
             if d:
                 self.important_check_at = time.time() + 300
                 if not self.update_info.get("busy") and not self.update_info.get("overlay"):
-                    self.toast("Wichtiges Update wird automatisch installiert …")
-                    self.check_updates()
+                    self.toast("Wichtiges stabiles Update wird automatisch installiert …")
+                    self.check_updates(channel="stable")
             else:
                 self.important_check_at = time.time() + 60
         elif kind == "update_result":
-            ok, latest, _url, msg = d
+            ok, latest, _url, msg, tag = d
             avail = ok and bool(latest) and parse_version(latest) > parse_version(VERSION)
-            self.update_info.update(busy=False, latest=latest, msg=msg, avail=avail)
+            self.update_info.update(busy=False, latest=latest, msg=msg, avail=avail, target_tag=tag)
             if not avail:
                 self.update_info["overlay"] = False
                 try:
@@ -2433,20 +2466,32 @@ class App:
         with self.anim_scope(self.sub_fade("gear", self.stab), 12):
             content_bottom = (self.settings_profile, self.settings_wlan, self.settings_system)[self.stab](x1, x2, y1, y2)
         gear_items = [item for item in self.cv.find_all() if item not in items_before]
+        dy = -self.gear_off
         if self.gear_off:
-            dy = -self.gear_off
             for item in gear_items:
                 self.cv.move(item, 0, dy)
-            for idx in range(hits_before, len(self.hits)):
-                hx1, hy1, hx2, hy2, hfn = self.hits[idx]
-                if hy2 >= y1 - 4 * u:
-                    
-                    clipped_y1, clipped_y2 = max(y1, hy1 + dy), min(y2, hy2 + dy)
-                    if clipped_y2 > clipped_y1:
-                        self.hits[idx] = (hx1, clipped_y1, hx2, clipped_y2, hfn)
-                    else:
-                        self.hits[idx] = (hx1, -10000, hx2, -9999, hfn)
+        for idx in range(hits_before, len(self.hits)):
+            hx1, hy1, hx2, hy2, hfn = self.hits[idx]
+            shifted_y1, shifted_y2 = hy1 + dy, hy2 + dy
+            clipped_y1, clipped_y2 = max(y1, shifted_y1), min(y2, shifted_y2)
+            if clipped_y2 > clipped_y1:
+                self.hits[idx] = (hx1, clipped_y1, hx2, clipped_y2, hfn)
+            else:
+                self.hits[idx] = (hx1, -10000, hx2, -9999, hfn)
         self.register_gear_scroll(x1, y1, x2, y2, content_bottom)
+
+        # Hide every scrolled settings card outside the viewport, including
+        # portions that move above the rounded content panel and taskbar.
+        for band in range(32):
+            band_top = self.h * band / 32
+            band_bottom = self.h * (band + 1) / 32 + 1
+            clip_top, clip_bottom = max(0, band_top), min(py1, band_bottom)
+            if clip_bottom > clip_top:
+                self.cv.create_rectangle(
+                    x1 - 2 * u, clip_top, x2 + 2 * u, clip_bottom,
+                    fill=mix("#141a26", "#0b0a10", band / 31),
+                    outline="", tags="dyn"
+                )
         self.cv.create_rectangle(x1 - 2 * u, py1, x2 + 2 * u, y1,
                                  fill=PANEL, outline="", tags="dyn")
         self.cv.create_rectangle(x1 - 2 * u, y2, x2 + 2 * u, py2,
@@ -2463,6 +2508,12 @@ class App:
         self.tab_bar(bx, bx + 3 * 124 * u, py1 + 44 * u, SETTINGS_TABS,
                      "stab_bar", self.stab, self.set_stab)
         del self.hits[tab_hits:]
+        taskbar_hits = len(self.hits)
+        screen_pad = int(min(self.w, self.h) * 0.025)
+        self.draw_taskbar(screen_pad, screen_pad, self.w - screen_pad, 46 * u)
+        del self.hits[taskbar_hits:]
+        self.cv.create_line(px1 + 30 * u, py1, px2 - 30 * u, py1,
+                            fill=LINE, width=max(1, int(u)), tags="dyn")
         if self.stab != 0 or not self.editing_name:
             self.hide_win("name_win")
         if self.stab != 1 or not self.pw_mode:
@@ -2628,9 +2679,23 @@ class App:
         self.write_settings(standby_min=m)
         self.touch()
 
-    def check_updates(self):
+    def set_update_channel(self):
+        self.update_channel = "stable" if self.update_channel == "beta" else "beta"
+        self.write_settings(update_channel=self.update_channel)
+        if self.update_channel == "beta":
+            self.toast("Alpha- und Beta-Versionen sind jetzt aktiviert.")
+        else:
+            self.toast("Nur stabile Vollversionen werden angezeigt.")
+        self.update_info["msg"] = (
+            "Update-Kanal: Testversionen" if self.update_channel == "beta"
+            else "Update-Kanal: Stable"
+        )
+        self.dirty = True
+
+    def check_updates(self, channel=None):
         if self.update_info.get("busy") or self.update_info.get("overlay"):
             return
+        selected_channel = channel if channel in ("stable", "beta") else self.update_channel
         self.update_info.update(busy=True, overlay=True, progress=2,
                                 msg="Suche nach einer neuen Version …", avail=False)
         try:
@@ -2640,13 +2705,16 @@ class App:
         self.dirty = True
 
         def job():
-            result = check_github_update()
+            result = check_github_update(selected_channel)
             self.q.put(("update_result", result))
-            ok, latest, _url, message = result
+            ok, latest, _url, message, tag = result
             if not ok:
                 self.q.put(("update_failed", message))
                 return
-            if not latest or parse_version(latest) <= parse_version(VERSION):
+            if not latest:
+                self.q.put(("update_finished", message))
+                return
+            if parse_version(latest) <= parse_version(VERSION):
                 self.q.put(("update_finished", "Du bist auf dem neuesten Stand."))
                 return
             if update_manager is None:
@@ -2671,7 +2739,8 @@ class App:
                 )
                 self.q.put(("update_progress", ("Neue Version gefunden. Update wird vorbereitet ...", 12)))
                 backup = update_manager.perform_update(
-                    lambda text, percent: self.q.put(("update_progress", (text, percent + 12)))
+                    lambda text, percent: self.q.put(("update_progress", (text, percent + 12))),
+                    ref=tag,
                 )
                 self.q.put(("update_installed", str(backup)))
             except Exception as exc:
@@ -2764,6 +2833,11 @@ class App:
             self.hits.append((left, chip_y - 3 * u, left + chip_w, chip_y + 35 * u,
                               lambda e, code=code: self.set_voice_language(code)))
         y += lang_h + 14 * u
+        y = self.toggle_row(
+            x1, x2, y, "Alpha-/Beta-Versionen",
+            "Neueste Testversionen zusätzlich zu Stable anzeigen.",
+            self.update_channel == "beta", "sw_update_beta", self.set_update_channel
+        ) + 14 * u
         h, on = 96 * u, self.standby_on
         self.rrect(x1, y, x2, y + h, 24 * u, fill=CARD2, outline=LINE, width=1)
         self.txt(x1 + 36 * u, y + 36 * u, "Stand-by nach", TEXT if on else DIM, 24, True, "w")
