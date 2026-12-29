@@ -17,3 +17,25 @@ jobs:
           python-version: "3.11"
       - name: Python-Dateien auf Syntax prüfen
         run: python -m compileall -q picontrol
+
+      - name: Übersetzungskatalog prüfen
+        run: |
+          PYTHONPATH=picontrol python - <<'PY'
+          from i18n import LANGUAGES, translate
+
+          expected = {
+              "en": ("What can you do?", "Software updates", "Monday"),
+              "de": ("Was kannst du?", "Software-Updates", "Montag"),
+              "fr": ("Que sais-tu faire ?", "Mises à jour logicielles", "lundi"),
+              "it": ("Cosa sai fare?", "Aggiornamenti software", "lunedì"),
+          }
+          assert set(LANGUAGES) == set(expected), LANGUAGES
+          for language, values in expected.items():
+              actual = (
+                  translate("Was kannst du?", language),
+                  translate("Software updates", language),
+                  translate("Montag", language),
+              )
+              assert actual == values, (language, actual, values)
+          print("Translation catalogue OK for all four languages.")
+          PY
