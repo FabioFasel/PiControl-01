@@ -477,9 +477,9 @@ class App:
         self.edit_field, self.location = "name", self.load_location()
         st = self.read_settings()
         self.speak_on = bool(st.get("vorlesen", True))
-        self.voice_language = st.get("assistant_language", "de")
+        self.voice_language = st.get("assistant_language", "en")
         if self.voice_language not in dict(LANGUAGE_OPTIONS):
-            self.voice_language = "de"
+            self.voice_language = "en"
         if st.get("assistant_language") != self.voice_language:
             self.write_settings(assistant_language=self.voice_language)
         self.update_channel = st.get("update_channel", "stable")
@@ -631,6 +631,7 @@ class App:
 
     
     def toast(self, text):
+        text = self.tr(text)
         self.osd_text, self.osd_last, self.osd_until, self.dirty = text, text, time.time() + 1.6, True
 
     def apply_volume(self, v):
@@ -1063,7 +1064,18 @@ class App:
         fam = "DejaVu Sans Mono" if mono else "DejaVu Sans"
         return (fam, -max(9, int(n * self.u)), "bold" if bold else "normal")
 
+    def tr(self, text):
+        try:
+            from i18n import translate
+        except ImportError:
+            try:
+                from .i18n import translate
+            except ImportError:
+                return str(text)
+        return translate(text, self.voice_language)
+
     def txt(self, x, y, text, color, size, bold=True, anchor="center", mono=False):
+        text = self.tr(text)
         self.cv.create_text(x, y, text=text, fill=color, font=self.f(size, bold, mono),
                             anchor=anchor, tags="dyn")
 
@@ -1296,7 +1308,7 @@ class App:
         n = len(self.checks)
         for i, (name, ok) in enumerate(self.checks[:min(n, int(p * (n + 1)))]):
             y = H * 0.68 + i * 24 * u
-            self.txt(W / 2 - 190 * u, y, name, TEXT, 16, False, "w")
+            self.txt(W / 2 - 190 * u, y, self.tr(name), TEXT, 16, False, "w")
             self.txt(W / 2 + 190 * u, y, "OK" if ok else "FEHLT", TEXT if ok else AMBER, 16, True, "e")
         x1, x2, y = W * 0.25, W * 0.75, H * 0.93
         self.rrect(x1, y, x2, y + 8 * u, 4 * u, fill=CARD2)
@@ -2821,8 +2833,8 @@ class App:
                             self.standby_on, "sw_standby", self.set_standby_on) + 14 * u
         lang_h = 112 * u
         self.rrect(x1, y, x2, y + lang_h, 22 * u, fill=CARD2, outline=LINE, width=1)
-        self.txt(x1 + 30 * u, y + 28 * u, "Sprache von RavenAI", TEXT, 21, True, "w")
-        self.txt(x1 + 30 * u, y + 57 * u, "Spracherkennung und Stimme", DIM, 14, False, "w")
+        self.txt(x1 + 30 * u, y + 28 * u, "Interface language", TEXT, 21, True, "w")
+        self.txt(x1 + 30 * u, y + 57 * u, "Also changes RavenAI language", DIM, 14, False, "w")
         gap = 7 * u
         chip_x = x1 + 28 * u
         chip_y = y + 72 * u
