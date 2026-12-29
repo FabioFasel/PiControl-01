@@ -15,6 +15,9 @@ class QueryRoutingTests(unittest.TestCase):
     def test_traffic_question(self):
         self.assertEqual(detect_query_type("Gibt es Stau auf der A12?"), "traffic")
 
+    def test_motorway_question(self):
+        self.assertEqual(detect_query_type("Wie sieht es auf der A12 zwischen Bern und Lausanne aus?"), "traffic")
+
     def test_explicit_web_search(self):
         self.assertEqual(detect_query_type("Suche bitte im Internet nach Raspberry Pi Projekten"), "web")
 
@@ -35,6 +38,10 @@ class PrivacyAndExtractionTests(unittest.TestCase):
         self.assertNotIn("123 45 67", query)
         self.assertNotIn("meine E-Mail", query)
         self.assertIn("Schweizer Bahninfos", query)
+
+    def test_search_query_removes_street_address(self):
+        query = sanitize_search_query("Suche nach Stau bei Bahnhofstrasse 12 in Bern")
+        self.assertNotIn("Bahnhofstrasse 12", query)
 
     def test_html_extraction_ignores_scripts_and_navigation(self):
         parser = _PageText()
