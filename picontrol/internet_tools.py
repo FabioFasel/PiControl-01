@@ -275,7 +275,7 @@ class InternetTools:
 
     def _search(self, query: str, news: bool = False):
         DDGS = self._ddgs_class()
-        region = {"de": "ch-de", "en": "ch-en", "fr": "ch-fr", "it": "ch-it"}[self.language]
+        region = {"de": "ch-de", "en": "ch-de", "fr": "ch-fr", "it": "ch-it"}[self.language]
         client = DDGS(timeout=8)
         if news:
             try:
