@@ -213,7 +213,7 @@ class InternetTools:
         """Use the public Swiss timetable API directly; no key or account is required."""
         text = question.strip()
         match = re.search(
-            r"\\b(?:von|ab|from|de|da)\\s+(.+?)\\s+(?:nach|bis|to|à|a)\\s+(.+?)(?:[?.!,]|\\s+(?:fahren|reise|reisen|kommen|ankommen|depart|arrive)\\b|$)",
+            r"\b(?:von|ab|from|de|da)\s+(.+?)\s+(?:nach|bis|to|à|a)\s+(.+?)(?:[?.!,]|\s+(?:fahren|reise|reisen|kommen|ankommen|depart|arrive)\b|$)",
             text, re.I,
         )
         base = "https://transport.opendata.ch/v1/"
@@ -248,9 +248,9 @@ class InternetTools:
                     details += f", Prognose {delay}"
                 lines.append(details)
             lines.append("Die Fahrplandaten können sich kurzfristig ändern.")
-            return "\\n".join(lines)
+            return "\n".join(lines)
 
-        station = re.search(r"\\b(?:ab|in|at|from)\\s+([A-ZÄÖÜ][\\wäöüÄÖÜ' -]{1,45}?)(?:[?.!,]|$)", text)
+        station = re.search(r"\b(?:ab|in|at|from)\s+([A-ZÄÖÜ][\wäöüÄÖÜ' -]{1,45}?)(?:[?.!,]|$)", text)
         if station and any(word in text.casefold() for word in ("abfahrt", "abfahrten", "zug", "bus", "gleis", "departure")):
             name = station.group(1).strip()
             data = self._get_json(base + "stationboard", {"station": name, "limit": 5})
@@ -267,7 +267,7 @@ class InternetTools:
                 platform = stop.get("platform")
                 lines.append(f"{journey} nach {destination}: {departure}" + (f", Gleis {platform}" if platform else ""))
             if rows:
-                return "\\n".join(lines)
+                return "\n".join(lines)
         return None
 
     def _stock_quote(self, question: str) -> str | None:
@@ -281,7 +281,7 @@ class InternetTools:
         lowered = question.casefold()
         symbol = next((ticker for name, ticker in symbols.items() if name in lowered), None)
         if symbol is None:
-            match = re.search(r"\\b([A-Z]{1,5}(?:\\.[A-Z]{1,3})?)\\b", question)
+            match = re.search(r"\b([A-Z]{1,5}(?:\.[A-Z]{1,3})?)\b", question)
             if match:
                 symbol = match.group(1)
         if not symbol:
