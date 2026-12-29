@@ -79,6 +79,27 @@ class DirectSourceTests(unittest.TestCase):
     def test_unknown_stock_returns_none_for_web_fallback(self):
         self.assertIsNone(InternetTools("de")._stock_quote("Wie steht eine unbekannte Aktie?"))
 
+    def test_swiss_charging_api_returns_locations_and_availability(self):
+        tools = InternetTools("de")
+        tools._get_json = lambda url, params=None, timeout=10, max_bytes=1_500_000: {
+            "timestamp": "2026-12-29T12:00:00Z",
+            "data": [{
+                "publish": True, "name": "Ladestation Bahnhof",
+                "address": "Place de la Gare 1", "city": "Lausanne",
+                "last_updated": "2026-12-29T11:59:00Z",
+                "evses": [{
+                    "status": "AVAILABLE",
+                    "connectors": [{"max_electric_power": 150000}],
+                }],
+            }],
+        }
+        result = tools._charging_stations("Finde Ladestationen in Lausanne.")
+        self.assertIn("Ladestation Bahnhof", result)
+        self.assertIn("1 von 1", result)
+        self.assertIn("150 kW", result)
+        self.assertIn("Bundesamt für Energie", result)
+
+
 
 class PrivacyAndExtractionTests(unittest.TestCase):
     def test_search_query_removes_email_phone_and_personal_profile(self):
