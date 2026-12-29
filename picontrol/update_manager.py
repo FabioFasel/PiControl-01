@@ -265,9 +265,6 @@ def perform_update(progress=None, ref=None):
             headers={"User-Agent": "PiControl-01-Updater", "Accept": "application/vnd.github+json"},
         )
         _report(progress, "Neue Programmdateien werden heruntergeladen …", 15)
-        def report_download(message, percent):
-            _report(progress, message, percent)
-
         _report(progress, "Programmdateien werden heruntergeladen …", 15)
         _download_archive(request, archive_path, timeout=75)
         _report(progress, "Programmdateien wurden vollständig geladen.", 45)
@@ -276,7 +273,7 @@ def perform_update(progress=None, ref=None):
         _safe_extract_picontrol(archive_path, staging, archive_ref)
 
         BACKUP_ROOT.mkdir(parents=True, exist_ok=True)
-        stamp = time.strftime("%Y-%m-%d_%H-%M-%S")
+        stamp = time.strftime("%Y-%m-%d_%H-%M-%S") + f"_{time.time_ns() % 1_000_000_000:09d}"
         backup = BACKUP_ROOT / f"picontrol_{stamp}"
         _report(progress, "Sicherung wird erstellt …", 58)
         shutil.copytree(TARGET, backup, ignore=_backup_ignore)
