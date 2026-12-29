@@ -1,0 +1,150 @@
+"""Centralized translations for all fixed PiControl interface labels.
+
+Keep UI copy here so changing the selected language never requires rebuilding widgets.
+"""
+from __future__ import annotations
+
+LANGUAGES = ("en", "de", "fr", "it")
+
+# English is the canonical source language. Keys may be German legacy labels while
+# the interface is migrated; all visible strings should resolve through this table.
+_TRANSLATIONS = {
+    "en": {
+        "Uhr":"Clock","Regler":"Controls","Einstellungen":"Settings","Herunterfahren":"Power off",
+        "Lautstärke":"Volume","Helligkeit":"Brightness","Mikrofon":"Microphone",
+        "Stumm – ich höre nicht zu":"Muted – I am not listening","Aktiv – ich höre zu":"Active – listening",
+        "Runde":"Lap","Zurücksetzen":"Reset","Start":"Start","Pause":"Pause","Weiter":"Resume",
+        "Abbrechen":"Cancel","Wecker hinzufügen":"+ Add alarm","Lege einen Wecker an.\nEr klingelt auf jeder Seite.":"Create an alarm.\nIt will ring on every page.",
+        "Wecker bearbeiten":"Edit alarm","Löschen":"Delete","Schlummern 5 Min":"Snooze 5 min","Stopp":"Stop",
+        "Neuer Chat":"+ New chat","Aktuell":"Current","Ändern":"Change","Passwort für":"Password for",
+        "Verbergen":"Hide","Anzeigen":"Show","Verbinden":"Connect","Suche …":"Searching…","Neu suchen":"Search again",
+        "Suche Netzwerke …":"Searching for networks…","Keine Netzwerke gefunden":"No networks found",
+        "Verbunden mit":"Connected to","WLAN":"Wi-Fi","Nicht verbunden":"Not connected","Verbinde …":"Connecting…",
+        "Verbunden":"Connected","Gespeichert":"Saved","Gesichert":"Secured","Offen":"Open",
+        "Antworten vorlesen":"Read responses aloud","RavenAI liest seine Antworten laut vor.":"RavenAI reads its responses aloud.",
+        "Stand-by":"Standby","Stand-by nach":"Standby after","ohne Berührung und ohne Sprachbefehl":"without touch or voice input",
+        "Alpha-/Beta-Versionen":"Alpha/beta versions","Neueste Testversionen zusätzlich zu Stable anzeigen.":"Also show the latest test releases.",
+        "Installierte Version":"Installed version","Nach Updates suchen":"Check for updates","Prüfe …":"Checking…",
+        "Sprache von RavenAI":"Interface language","Spracherkennung und Stimme":"Also changes RavenAI language",
+        "Herunterfahren":"Power off","Bis bald,":"See you soon,","Ja, jetzt herunterfahren":"Yes, power off now",
+        "Schliessen":"Close","Update fehlgeschlagen":"Update failed","PiControl wird aktualisiert":"Updating PiControl",
+        "Bitte warten …":"Please wait…","Bitte Raspberry Pi nicht ausschalten.":"Do not turn off the Raspberry Pi.",
+        "FEHLT":"MISSING","OK":"OK","GPIO-Bibliothek":"GPIO library","Drehregler Lautstärke":"Volume rotary encoder",
+        "Drehregler Helligkeit":"Brightness rotary encoder","Taster SW3 (GPIO 5)":"SW3 button (GPIO 5)",
+        "Mikrofon / LED (GPIO 26)":"Microphone / LED (GPIO 26)","Audio-Regler":"Audio control",
+        "Display-Helligkeit":"Display brightness","Tippen zum Abbrechen":"Tap to cancel",
+        "Profil":"Profile","WLAN":"Wi-Fi","System":"System","Stoppuhr":"Stopwatch","Timer":"Timer","Wecker":"Alarm",
+        "Montag":"Monday","Dienstag":"Tuesday","Mittwoch":"Wednesday","Donnerstag":"Thursday","Freitag":"Friday",
+        "Samstag":"Saturday","Sonntag":"Sunday","Januar":"January","Februar":"February","März":"March",
+        "April":"April","Mai":"May","Juni":"June","Juli":"July","August":"August","September":"September",
+        "Oktober":"October","November":"November","Dezember":"December",
+        "Sag „Raven“ und stell mir eine Frage":"Say “Raven” and ask me a question",
+        "Mit dem Drehknopf änderst du die Lautstärke":"Use the rotary knob to change the volume",
+        "Frag mich doch mal nach dem Wetter":"Ask me about the weather",
+        "Tippe auf „RavenAI“, um mit mir zu schreiben":"Tap “RavenAI” to chat with me",
+        "Nur stabile Vollversionen werden angezeigt.":"Only stable releases are shown.",
+        "Alpha- und Beta-Versionen sind jetzt aktiviert.":"Alpha and beta releases are now enabled.",
+        "Wichtiges stabiles Update wird automatisch installiert …":"An important stable update will be installed automatically…",
+        "Update-Kanal: Testversionen":"Update channel: test releases","Update-Kanal: Stable":"Update channel: stable",
+        "Suche nach einer neuen Version …":"Checking for a new version…","Du bist auf dem neuesten Stand.":"You are up to date.",
+        "Update verfügbar:":"Update available:","Testversion verfügbar:":"Test release available:",
+        "Neue Version gefunden. Update wird vorbereitet ...":"New version found. Preparing update…",
+        "Raven wird beendet ...":"Stopping Raven…","Alle geladenen KI-Modelle werden aus dem RAM entfernt ...":"Unloading all AI models from memory…",
+        "Das Update-Modul fehlt in picontrol/.":"The update module is missing from picontrol/.",
+        "WLAN verbunden:":"Wi-Fi connected:","Helligkeit":"Brightness","Lautstärke":"Volume",
+        "RavenAI-Sprache:":"RavenAI language:"
+    },
+    "de": {},
+    "fr": {
+        "Uhr":"Horloge","Regler":"Commandes","Einstellungen":"Paramètres","Herunterfahren":"Éteindre",
+        "Lautstärke":"Volume","Helligkeit":"Luminosité","Mikrofon":"Microphone","Stumm – ich höre nicht zu":"Muet – je n’écoute pas",
+        "Aktiv – ich höre zu":"Actif – j’écoute","Runde":"Tour","Zurücksetzen":"Réinitialiser","Start":"Démarrer",
+        "Pause":"Pause","Weiter":"Reprendre","Abbrechen":"Annuler","Wecker hinzufügen":"+ Ajouter une alarme",
+        "Wecker bearbeiten":"Modifier l’alarme","Löschen":"Supprimer","Schlummern 5 Min":"Répéter 5 min","Stopp":"Arrêter",
+        "Neuer Chat":"+ Nouvelle discussion","Aktuell":"Actuel","Ändern":"Modifier","Passwort für":"Mot de passe pour",
+        "Verbergen":"Masquer","Anzeigen":"Afficher","Verbinden":"Connecter","Suche …":"Recherche…","Neu suchen":"Rechercher",
+        "Suche Netzwerke …":"Recherche des réseaux…","Keine Netzwerke gefunden":"Aucun réseau trouvé",
+        "Verbunden mit":"Connecté à","Nicht verbunden":"Non connecté","Verbinde …":"Connexion…","Verbunden":"Connecté",
+        "Gespeichert":"Enregistré","Gesichert":"Sécurisé","Offen":"Ouvert","Antworten vorlesen":"Lire les réponses à voix haute",
+        "RavenAI liest seine Antworten laut vor.":"RavenAI lit ses réponses à voix haute.","Stand-by":"Veille",
+        "Stand-by nach":"Veille après","ohne Berührung und ohne Sprachbefehl":"sans toucher ni commande vocale",
+        "Alpha-/Beta-Versionen":"Versions alpha/bêta","Neueste Testversionen zusätzlich zu Stable anzeigen.":"Afficher aussi les dernières versions de test.",
+        "Installierte Version":"Version installée","Nach Updates suchen":"Rechercher des mises à jour","Prüfe …":"Vérification…",
+        "Interface language":"Langue de l’interface","Also changes RavenAI language":"Change aussi la langue de RavenAI",
+        "Schliessen":"Fermer","Update fehlgeschlagen":"Échec de la mise à jour","PiControl wird aktualisiert":"Mise à jour de PiControl",
+        "Bitte warten …":"Veuillez patienter…","Bitte Raspberry Pi nicht ausschalten.":"N’éteignez pas le Raspberry Pi.",
+        "FEHLT":"MANQUANT","GPIO-Bibliothek":"Bibliothèque GPIO","Drehregler Lautstärke":"Molette du volume",
+        "Drehregler Helligkeit":"Molette de luminosité","Taster SW3 (GPIO 5)":"Bouton SW3 (GPIO 5)",
+        "Mikrofon / LED (GPIO 26)":"Microphone / LED (GPIO 26)","Audio-Regler":"Commande audio",
+        "Display-Helligkeit":"Luminosité de l’écran","Tippen zum Abbrechen":"Toucher pour annuler",
+        "Profil":"Profil","WLAN":"Wi-Fi","System":"Système","Stoppuhr":"Chronomètre","Timer":"Minuteur","Wecker":"Alarme",
+        "Montag":"Lundi","Dienstag":"Mardi","Mittwoch":"Mercredi","Donnerstag":"Jeudi","Freitag":"Vendredi",
+        "Samstag":"Samedi","Sonntag":"Dimanche","Januar":"Janvier","Februar":"Février","März":"Mars",
+        "April":"Avril","Mai":"Mai","Juni":"Juin","Juli":"Juillet","August":"Août","September":"Septembre",
+        "Oktober":"Octobre","November":"Novembre","Dezember":"Décembre",
+        "Nur stabile Vollversionen werden angezeigt.":"Seules les versions stables sont affichées.",
+        "Alpha- und Beta-Versionen sind jetzt aktiviert.":"Les versions alpha et bêta sont activées.",
+        "Wichtiges stabiles Update wird automatisch installiert …":"Une mise à jour stable importante sera installée automatiquement…",
+        "Update-Kanal: Testversionen":"Canal de mise à jour : versions de test","Update-Kanal: Stable":"Canal de mise à jour : stable",
+        "Suche nach einer neuen Version …":"Recherche d’une nouvelle version…","Du bist auf dem neuesten Stand.":"Votre système est à jour.",
+        "Update fehlgeschlagen":"Échec de la mise à jour","Neue Version gefunden. Update wird vorbereitet ...":"Nouvelle version trouvée. Préparation…",
+        "Verbinden":"Connecter","Abbrechen":"Annuler","Schlummern 5 Min":"Répéter 5 min"
+    },
+    "it": {
+        "Uhr":"Orologio","Regler":"Controlli","Einstellungen":"Impostazioni","Herunterfahren":"Spegni",
+        "Lautstärke":"Volume","Helligkeit":"Luminosità","Mikrofon":"Microfono","Stumm – ich höre nicht zu":"Muto – non sto ascoltando",
+        "Aktiv – ich höre zu":"Attivo – sto ascoltando","Runde":"Giro","Zurücksetzen":"Azzera","Start":"Avvia",
+        "Pause":"Pausa","Weiter":"Riprendi","Abbrechen":"Annulla","Wecker hinzufügen":"+ Aggiungi sveglia",
+        "Wecker bearbeiten":"Modifica sveglia","Löschen":"Elimina","Schlummern 5 Min":"Posticipa 5 min","Stopp":"Ferma",
+        "Neuer Chat":"+ Nuova chat","Aktuell":"Attuale","Ändern":"Modifica","Passwort für":"Password per",
+        "Verbergen":"Nascondi","Anzeigen":"Mostra","Verbinden":"Connetti","Suche …":"Ricerca…","Neu suchen":"Cerca di nuovo",
+        "Suche Netzwerke …":"Ricerca reti…","Keine Netzwerke gefunden":"Nessuna rete trovata",
+        "Verbunden mit":"Connesso a","Nicht verbunden":"Non connesso","Verbinde …":"Connessione…","Verbunden":"Connesso",
+        "Gespeichert":"Salvato","Gesichert":"Protetto","Offen":"Aperto","Antworten vorlesen":"Leggi le risposte ad alta voce",
+        "RavenAI liest seine Antworten laut vor.":"RavenAI legge le risposte ad alta voce.","Stand-by":"Stand-by",
+        "Stand-by nach":"Stand-by dopo","ohne Berührung und ohne Sprachbefehl":"senza tocco o comando vocale",
+        "Alpha-/Beta-Versionen":"Versioni alpha/beta","Neueste Testversionen zusätzlich zu Stable anzeigen.":"Mostra anche le ultime versioni di prova.",
+        "Installierte Version":"Versione installata","Nach Updates suchen":"Cerca aggiornamenti","Prüfe …":"Controllo…",
+        "Interface language":"Lingua dell’interfaccia","Also changes RavenAI language":"Cambia anche la lingua di RavenAI",
+        "Schliessen":"Chiudi","Update fehlgeschlagen":"Aggiornamento non riuscito","PiControl wird aktualisiert":"Aggiornamento di PiControl",
+        "Bitte warten …":"Attendere…","Bitte Raspberry Pi nicht ausschalten.":"Non spegnere il Raspberry Pi.",
+        "FEHLT":"ASSENTE","GPIO-Bibliothek":"Libreria GPIO","Drehregler Lautstärke":"Manopola del volume",
+        "Drehregler Helligkeit":"Manopola della luminosità","Taster SW3 (GPIO 5)":"Pulsante SW3 (GPIO 5)",
+        "Mikrofon / LED (GPIO 26)":"Microfono / LED (GPIO 26)","Audio-Regler":"Controllo audio",
+        "Display-Helligkeit":"Luminosità display","Tippen zum Abbrechen":"Tocca per annullare",
+        "Profil":"Profilo","WLAN":"Wi-Fi","System":"Sistema","Stoppuhr":"Cronometro","Timer":"Timer","Wecker":"Sveglia",
+        "Montag":"Lunedì","Dienstag":"Martedì","Mittwoch":"Mercoledì","Donnerstag":"Giovedì","Freitag":"Venerdì",
+        "Samstag":"Sabato","Sonntag":"Domenica","Januar":"Gennaio","Februar":"Febbraio","März":"Marzo",
+        "April":"Aprile","Mai":"Maggio","Juni":"Giugno","Juli":"Luglio","August":"Agosto","September":"Settembre",
+        "Oktober":"Ottobre","November":"Novembre","Dezember":"Dicembre",
+        "Nur stabile Vollversionen werden angezeigt.":"Vengono mostrate solo le versioni stabili.",
+        "Alpha- und Beta-Versionen sind jetzt aktiviert.":"Le versioni alpha e beta sono ora abilitate.",
+        "Wichtiges stabiles Update wird automatisch installiert …":"Un importante aggiornamento stabile verrà installato automaticamente…",
+        "Update-Kanal: Testversionen":"Canale aggiornamenti: versioni di prova","Update-Kanal: Stable":"Canale aggiornamenti: stabile",
+        "Suche nach einer neuen Version …":"Ricerca di una nuova versione…","Du bist auf dem neuesten Stand.":"Il sistema è aggiornato.",
+        "Neue Version gefunden. Update wird vorbereitet ...":"Nuova versione trovata. Preparazione aggiornamento…",
+        "Verbinden":"Connetti","Abbrechen":"Annulla","Schlummern 5 Min":"Posticipa 5 min"
+    },
+}
+# German source strings are already correct; add common runtime fragments here.
+def translate(text, language="en"):
+    value = str(text)
+    lang = language if language in LANGUAGES else "en"
+    table = _TRANSLATIONS.get(lang, {})
+    if lang == "de":
+        return value
+    if value in table:
+        return table[value]
+    # Translate common formatted labels without touching user-entered text.
+    for source, target in (
+        ("WLAN verbunden: ", "Wi-Fi connected: "),
+        ("RavenAI-Sprache: ", "RavenAI language: "),
+        ("Helligkeit  ", "Brightness  "),
+        ("Lautstärke  ", "Volume  "),
+        ("Passwort für ", "Password for "),
+        ("Installierte Version  ", "Installed version  "),
+        ("Bis bald, ", "See you soon, "),
+    ):
+        if value.startswith(source):
+            return target + value[len(source):]
+    return value
