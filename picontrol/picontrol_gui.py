@@ -2884,7 +2884,7 @@ class App:
                   None if up["busy"] else self.check_updates, outline=LINE, size=15)
         msg_col = ACCENT if up["avail"] else DIM
         lines, _ = self.wrap(up.get("msg", ""), x2 - x1 - 72 * u)
-        self.cv.create_text((x1 + x2) / 2, y + 111 * u, text="\n".join(lines[:2]),
+        self.cv.create_text((x1 + x2) / 2, y + 111 * u, text="\n".join(self.tr(line) for line in lines[:2]),
                             fill=msg_col, width=x2 - x1 - 72 * u, anchor="center",
                             justify="center", font=self.f(14, False), tags="dyn")
         return y + card_h + 16 * u
