@@ -60,6 +60,7 @@ _PRIVATE_PHRASES = (
     r"\bich\s+(?:heisse|heiße|wohne|lebe)\b[^,.;!?]*",
     r"\bmy\s+(?:name|address|phone number|email|password|account number)\b[^,.;!?]*",
     r"\bi\s+(?:am|live at|live in)\b[^,.;!?]*",
+    r"\b[\wäöüß.-]{3,}\s+(?:strasse|straße|street|road|weg|gasse|platz|allee)\s+\d+[a-z]?\b",
 )
 
 
