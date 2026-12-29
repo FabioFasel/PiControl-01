@@ -81,18 +81,27 @@ class DirectSourceTests(unittest.TestCase):
 
     def test_swiss_charging_api_returns_locations_and_availability(self):
         tools = InternetTools("de")
-        tools._get_json = lambda url, params=None, timeout=10, max_bytes=1_500_000: {
-            "timestamp": "2026-12-29T12:00:00Z",
-            "data": [{
-                "publish": True, "name": "Ladestation Bahnhof",
-                "address": "Place de la Gare 1", "city": "Lausanne",
-                "last_updated": "2026-12-29T11:59:00Z",
-                "evses": [{
-                    "status": "AVAILABLE",
-                    "connectors": [{"max_electric_power": 150000}],
+        def fake_get_json(url, params=None, timeout=10, max_bytes=1_500_000):
+            if url.endswith("/status"):
+                return {"data": [{
+                    "country_code": "CH", "party_id": "ABC", "location_id": "LOC-1",
+                    "evse_uid": "EVSE-1", "status": "AVAILABLE",
+                    "last_updated": "2026-12-29T11:59:30Z",
+                }]}
+            return {
+                "timestamp": "2026-12-29T12:00:00Z",
+                "data": [{
+                    "country_code": "CH", "party_id": "ABC", "id": "LOC-1",
+                    "publish": True, "name": "Ladestation Bahnhof",
+                    "address": "Place de la Gare 1", "city": "Lausanne",
+                    "last_updated": "2026-12-29T11:59:00Z",
+                    "evses": [{
+                        "uid": "EVSE-1", "status": "UNKNOWN",
+                        "connectors": [{"max_electric_power": 150000}],
+                    }],
                 }],
-            }],
-        }
+            }
+        tools._get_json = fake_get_json
         result = tools._charging_stations("Finde Ladestationen in Lausanne.")
         self.assertIn("Ladestation Bahnhof", result)
         self.assertIn("1 von 1", result)
