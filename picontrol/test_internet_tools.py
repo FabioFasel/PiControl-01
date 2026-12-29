@@ -24,6 +24,24 @@ class QueryRoutingTests(unittest.TestCase):
     def test_current_news_question(self):
         self.assertEqual(detect_query_type("Was sind heute die wichtigsten Nachrichten?"), "web")
 
+    def test_public_transport_question(self):
+        self.assertEqual(detect_query_type("Wann fährt der nächste Zug nach Bern?"), "transit")
+
+    def test_air_quality_question(self):
+        self.assertEqual(detect_query_type("Wie ist die aktuelle Luftqualität und Pollenbelastung?"), "air")
+
+    def test_energy_question(self):
+        self.assertEqual(detect_query_type("Wie hoch ist der aktuelle Schweizer Strompreis?"), "energy")
+
+    def test_natural_hazard_question(self):
+        self.assertEqual(detect_query_type("Gibt es eine aktuelle Lawinenwarnung?"), "hazards")
+
+    def test_e_mobility_question(self):
+        self.assertEqual(detect_query_type("Finde eine Ladestation für mein Elektroauto."), "emobility")
+
+    def test_news_question_uses_news_route(self):
+        self.assertEqual(detect_query_type("Was sind heute die wichtigsten Nachrichten?"), "news")
+
     def test_normal_knowledge_question_stays_local(self):
         self.assertIsNone(detect_query_type("Wie funktioniert ein Elektromotor?"))
 
