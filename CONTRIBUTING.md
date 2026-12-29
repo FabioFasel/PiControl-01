@@ -42,11 +42,9 @@ A successful syntax check does not prove that the app works on the Raspberry Pi.
 
 ## Alpha and beta testing
 
-The `main` branch is reserved for stable releases. Do not put an alpha or beta version number on `main`.
+Stable releases and test releases use version numbers on the same release workflow. Work on the `development` branch for testing, then set `picontrol/VERSION` to a pre-release version such as `1.0.13 alpha` or `1.0.13 beta`. When that version is pushed, GitHub Actions creates a release tagged `v1.0.13-alpha` or `v1.0.13-beta` and marks it as a pre-release. Stable versions such as `1.0.13` create normal releases. Do not create a separate beta branch.
 
-Test builds are published from the `beta` branch. For a new test build, create or update the work on `beta` and set `picontrol/VERSION` to a new pre-release version, for example `1.0.13 alpha` or `1.0.13 beta`. After the change is pushed to `beta`, GitHub Actions creates a pre-release. PiControl devices with **Alpha-/Beta-Versionen** enabled in Settings can then find and install it.
-
-Devices use the stable channel by default and do not receive pre-release builds unless the test-version switch is enabled.
+Devices use the stable channel by default and do not receive alpha/beta builds unless **Alpha-/Beta-Versionen** is enabled in Settings. With that switch enabled, PiControl can install the newest stable, alpha or beta release.
 
 ## Code and hardware rules
 
