@@ -690,8 +690,8 @@ class App:
             if d:
                 self.important_check_at = time.time() + 300
                 if not self.update_info.get("busy") and not self.update_info.get("overlay"):
-                    self.toast("Wichtiges stabiles Update wird automatisch installiert …")
-                    self.check_updates(channel="stable")
+                    self.toast("Wichtiges Update wird automatisch installiert …")
+                    self.check_updates(channel="beta")
             else:
                 self.important_check_at = time.time() + 60
         elif kind == "update_result":
