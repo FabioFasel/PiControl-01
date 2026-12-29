@@ -105,7 +105,9 @@ def _report(callback, message, percent):
 
 
 def _safe_extract_picontrol(archive_path: Path, staging: Path, archive_ref: str) -> None:
-    prefix = f"{REPOSITORY.split('/')[-1]}-{archive_ref}/picontrol/"
+    # GitHub strips a leading "v" from the top-level folder in tag ZIP archives.
+    folder_ref = archive_ref[1:] if archive_ref.lower().startswith("v") else archive_ref
+    prefix = f"{REPOSITORY.split('/')[-1]}-{folder_ref}/picontrol/"
     found = False
     with zipfile.ZipFile(archive_path) as archive:
         for info in archive.infolist():
