@@ -10,6 +10,7 @@ import os
 import shutil
 import tempfile
 import time
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -29,6 +30,55 @@ TRANSIENT_NAMES = {".lgd-nfy0", ".lgd.nfy0", "__pycache__"}
 
 
 OLLAMA_API = "http://127.0.0.1:11434"
+_RETRYABLE_HTTP = {408, 429, 500, 502, 503, 504}
+
+
+def _open_with_retry(request, timeout: float, attempts: int = 3):
+    """Open a GitHub URL with bounded retries for transient network/server failures."""
+    last_error = None
+    for attempt in range(max(1, attempts)):
+        try:
+            return urllib.request.urlopen(request, timeout=timeout)
+        except urllib.error.HTTPError as exc:
+            if exc.code not in _RETRYABLE_HTTP:
+                raise
+            last_error = exc
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as exc:
+            last_error = exc
+        if attempt + 1 < max(1, attempts):
+            time.sleep(0.8 * (attempt + 1))
+    raise RuntimeError(f"GitHub konnte nach mehreren Versuchen nicht erreicht werden: {last_error}") from last_error
+
+
+def _download_archive(request, destination: Path, timeout: float = 60.0) -> int:
+    """Download the complete archive; discard partial files and retry interrupted transfers."""
+    last_error = None
+    for attempt in range(3):
+        destination.unlink(missing_ok=True)
+        try:
+            with _open_with_retry(request, timeout=timeout, attempts=2) as response:
+                expected = int(response.headers.get("Content-Length", "0") or 0)
+                received = 0
+                with destination.open("wb") as output:
+                    while True:
+                        block = response.read(256 * 1024)
+                        if not block:
+                            break
+                        output.write(block)
+                        received += len(block)
+                if expected and received != expected:
+                    raise RuntimeError(
+                        f"Der Download war unvollständig ({received} von {expected} Bytes)."
+                    )
+                if received < 1024:
+                    raise RuntimeError("GitHub hat ein leeres oder unvollständiges Update-Archiv geliefert.")
+                return received
+        except Exception as exc:
+            last_error = exc
+            destination.unlink(missing_ok=True)
+            if attempt < 2:
+                time.sleep(1.0 * (attempt + 1))
+    raise RuntimeError(f"Das Update-Archiv konnte nicht vollständig geladen werden: {last_error}") from last_error
 
 
 def _ollama_request(path: str, payload=None, timeout: float = 8.0):
@@ -110,6 +160,9 @@ def _safe_extract_picontrol(archive_path: Path, staging: Path, archive_ref: str)
     prefix = f"{REPOSITORY.split('/')[-1]}-{folder_ref}/picontrol/"
     found = False
     with zipfile.ZipFile(archive_path) as archive:
+        bad_file = archive.testzip()
+        if bad_file is not None:
+            raise RuntimeError(f"Das Update-Archiv ist beschädigt (Datei: {bad_file}).")
         for info in archive.infolist():
             name = info.filename.replace("\\", "/")
             if not name.startswith(prefix):
@@ -132,6 +185,17 @@ def _safe_extract_picontrol(archive_path: Path, staging: Path, archive_ref: str)
                 found = True
     if not found or not (staging / "picontrol_gui.py").is_file():
         raise RuntimeError("Das GitHub-Archiv enthält keinen gültigen picontrol/-Programmordner.")
+    if archive_ref != BRANCH:
+        version_file = staging / "VERSION"
+        if not version_file.is_file():
+            raise RuntimeError("Die VERSION-Datei fehlt im Update-Archiv.")
+        expected = archive_ref[1:] if archive_ref.lower().startswith("v") else archive_ref
+        actual = version_file.read_text(encoding="utf-8").strip()
+        actual = actual[1:] if actual.lower().startswith("v") else actual
+        if actual.lower() != expected.lower():
+            raise RuntimeError(
+                f"Versionsprüfung fehlgeschlagen: Release {expected}, Archiv enthält {actual or 'keine Version'}."
+            )
 
 
 def _backup_ignore(directory, names):
@@ -141,7 +205,7 @@ def _backup_ignore(directory, names):
 
 
 def _overlay_files(staging: Path, target: Path, rollback: Path) -> None:
-    """Installiert Dateien einzeln; bei Fehlern werden überschriebene Dateien restauriert."""
+    """Install files atomically and restore every touched path if any step fails."""
     installed = []
     try:
         for source in sorted(staging.rglob("*")):
@@ -152,12 +216,15 @@ def _overlay_files(staging: Path, target: Path, rollback: Path) -> None:
                 continue
             destination = target / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
-            if destination.exists() and destination.is_file():
+            saved = None
+            if destination.exists():
+                if not destination.is_file():
+                    raise RuntimeError(f"Der Zielpfad ist keine normale Datei: {relative}")
                 saved = rollback / relative
                 saved.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(destination, saved)
-            else:
-                installed.append((destination, None))
+            installed.append((destination, saved))
+
             fd, temporary_name = tempfile.mkstemp(prefix=".picontrol-file-", dir=destination.parent)
             os.close(fd)
             temporary = Path(temporary_name)
@@ -166,16 +233,14 @@ def _overlay_files(staging: Path, target: Path, rollback: Path) -> None:
                 os.replace(temporary, destination)
             finally:
                 temporary.unlink(missing_ok=True)
-            if destination not in [item[0] for item in installed]:
-                installed.append((destination, rollback / relative))
     except Exception:
         for destination, saved in reversed(installed):
             if saved is None:
                 destination.unlink(missing_ok=True)
             elif saved.exists():
+                destination.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(saved, destination)
         raise
-
 
 def perform_update(progress=None, ref=None):
     """Download and install the exact stable or pre-release tag selected by PiControl."""
@@ -200,17 +265,12 @@ def perform_update(progress=None, ref=None):
             headers={"User-Agent": "PiControl-01-Updater", "Accept": "application/vnd.github+json"},
         )
         _report(progress, "Neue Programmdateien werden heruntergeladen …", 15)
-        with urllib.request.urlopen(request, timeout=60) as response, archive_path.open("wb") as output:
-            total = int(response.headers.get("Content-Length", "0") or 0)
-            received = 0
-            while True:
-                block = response.read(256 * 1024)
-                if not block:
-                    break
-                output.write(block)
-                received += len(block)
-                pct = 15 + int(30 * received / total) if total else 30
-                _report(progress, "Programmdateien werden heruntergeladen …", pct)
+        def report_download(message, percent):
+            _report(progress, message, percent)
+
+        _report(progress, "Programmdateien werden heruntergeladen …", 15)
+        _download_archive(request, archive_path, timeout=75)
+        _report(progress, "Programmdateien wurden vollständig geladen.", 45)
 
         _report(progress, "Archiv wird geprüft …", 48)
         _safe_extract_picontrol(archive_path, staging, archive_ref)
