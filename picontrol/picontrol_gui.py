@@ -78,12 +78,15 @@ def mouse_connected():
     return False
 
 
-def important_update_pending():
-    """The maintainer announces a mandatory update by placing its version in IMPORTANT_UPDATE."""
+def important_update_target():
+    """Return the exact mandatory version announced in IMPORTANT_UPDATE, or an empty string."""
     request = urllib.request.Request(IMPORTANT_UPDATE_URL, headers={"User-Agent": "PiControl-GUI"})
-    with urllib.request.urlopen(request, timeout=6) as response:
+    with urllib.request.urlopen(request, timeout=10) as response:
         target = response.read(256).decode("utf-8", errors="ignore").strip()
-    return bool(target and parse_version(target) > parse_version(VERSION))
+    target = target[1:] if target.lower().startswith("v") else target
+    if not target or parse_version(target) <= parse_version(VERSION):
+        return ""
+    return target
 
 LOGO = BASE / "pi_control_logo.png"
 SETTINGS = BASE / "settings.json"
@@ -272,8 +275,8 @@ def parse_version(v):
     return core + (1, 0, 0)
 
 
-def check_github_update(channel="stable"):
-    """Return the newest release allowed by the selected update channel."""
+def check_github_update(channel="stable", required_tag=None):
+    """Return the newest allowed release, or the exact maintainer-required tag."""
     channel = "beta" if channel == "beta" else "stable"
     req = urllib.request.Request(
         GITHUB_RELEASES_URL,
@@ -284,10 +287,35 @@ def check_github_update(channel="stable"):
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
+        with urllib.request.urlopen(req, timeout=20) as resp:
             releases = json.loads(resp.read().decode("utf-8"))
         if not isinstance(releases, list):
             raise RuntimeError("GitHub hat eine ungültige Release-Liste geliefert.")
+
+        if required_tag:
+            requested = str(required_tag).strip()
+            if requested.lower().startswith("v"):
+                requested = requested[1:]
+            selected = next(
+                (item for item in releases
+                 if isinstance(item, dict)
+                 and str(item.get("tag_name") or "").strip().lower().lstrip("v") == requested.lower()),
+                None,
+            )
+            if not selected or selected.get("draft"):
+                return False, "", "", f"Das wichtige Update {requested} wurde auf GitHub nicht gefunden.", ""
+            tag = str(selected.get("tag_name") or "").strip()
+            version = tag[1:] if tag.lower().startswith("v") else tag
+            is_prerelease = bool(selected.get("prerelease"))
+            is_alpha_or_beta = bool(re.search(r"-(alpha|beta)(?:[.-][0-9]+)?$", version, re.IGNORECASE))
+            if is_prerelease and not is_alpha_or_beta:
+                return False, "", "", "Das markierte Vorab-Update ist weder Alpha noch Beta.", ""
+            if not is_prerelease and is_alpha_or_beta:
+                return False, "", "", "Die markierte Vorab-Version ist nicht als Vorab-Release gekennzeichnet.", ""
+            if parse_version(version) > parse_version(VERSION):
+                label = "Wichtiges Test-Update" if is_prerelease else "Wichtiges Update"
+                return True, version, selected.get("html_url", ""), f"{label}: {version}", tag
+            return True, version, selected.get("html_url", ""), "Du bist auf dem neuesten Stand.", tag
 
         candidates = []
         for release in releases:
@@ -317,7 +345,6 @@ def check_github_update(channel="stable"):
         return True, latest, release_url, "Du bist auf dem neuesten Stand.", tag
     except Exception as exc:
         return False, "", "", f"Update-Prüfung fehlgeschlagen: {str(exc)[:100]}", ""
-
 
 def _iw_scan_fallback():
     """Zusatz-Scan ueber iw, falls nmcli nicht alle Netzwerke listet."""
@@ -419,7 +446,7 @@ class App:
         self.cv = FadeCanvas(root, bg=BG, highlightthickness=0, cursor="none")
         self.cv.pack(fill="both", expand=True)
         self.cv.bind("<Button-1>", self.on_click)
-        self.cv.bind("<B1-Motion>", lambda e: self.drag and self.drag(e))
+        self.cv.bind("<B1-Motion>", self.on_drag_motion)
         self.cv.bind("<ButtonRelease-1>", self.on_release)
         root.bind_all("<Button-1>", self.touch, add="+")               
         root.bind_all("<Key>", self.touch, add="+")
@@ -454,6 +481,7 @@ class App:
         self.drag, self.confirm_until = None, 0.0
         self.chat_off, self.chat_T, self.scroll_ref, self.wrap_cache = 0.0, -1.0, None, {}
         self.gear_off, self.gear_max_off, self.gear_drag_ref = 0.0, 0.0, None
+        self.gear_touch_start, self.gear_touch_moved = None, False
         self.phase, self.t0, self.size_drawn, self.dirty = "splash", None, None, True
         self.w = self.h = 0
         self.u = 1.0
@@ -491,7 +519,7 @@ class App:
         self.sleeping, self.last_input = False, time.time()
         self.stab, self.pw_mode, self.wifi_sel, self.pw_show = 0, False, "", False
         self.wifi = {"nets": [], "cur": "", "busy": "", "msg": "", "scan": False, "t": 0.0}
-        self.update_info = {"busy": False, "latest": "", "msg": f"Version {VERSION}",
+        self.update_info = {"busy": False, "latest": "", "msg": "No update check has run yet.",
                             "avail": False, "overlay": False, "progress": 0}
         self.sub_modes = {}
         self.side_open, self.mode_menu, self.hdr = False, False, (0, 0, 0)
@@ -549,8 +577,8 @@ class App:
         self.important_check_running = True
         def job():
             try:
-                pending = important_update_pending()
-                self.q.put(("important_update_check", pending))
+                target = important_update_target()
+                self.q.put(("important_update_check", target))
             except Exception:
                 self.q.put(("important_update_check", False))
         threading.Thread(target=job, daemon=True, name="PiControlImportantUpdateCheck").start()
@@ -691,7 +719,8 @@ class App:
                 self.important_check_at = time.time() + 300
                 if not self.update_info.get("busy") and not self.update_info.get("overlay"):
                     self.toast("Wichtiges Update wird automatisch installiert …")
-                    self.check_updates(channel="beta")
+                    is_test = bool(re.search(r"-(alpha|beta)(?:[.-][0-9]+)?$", str(d), re.IGNORECASE))
+                    self.check_updates(channel="beta" if is_test else "stable", required_tag=str(d))
             else:
                 self.important_check_at = time.time() + 60
         elif kind == "update_result":
@@ -944,6 +973,17 @@ class App:
 
     def on_click(self, e):
         self.touch()
+        if self.page == 3 and self.phase == "main" and not self.update_info.get("overlay"):
+            x1, y1, x2, y2 = getattr(self, "gear_view", (0, 0, 0, 0))
+            if x1 <= e.x <= x2 and y1 <= e.y <= y2:
+                # Wait until release before invoking a button. A touchscreen swipe
+                # inside the settings viewport must scroll, not activate the card.
+                self.gear_touch_start = (e.x, e.y, self.gear_off)
+                self.gear_touch_moved = False
+                return
+        self._dispatch_click(e)
+
+    def _dispatch_click(self, e):
         if self.update_info.get("overlay"):
             if self.update_info.get("error"):
                 for x1, y1, x2, y2, fn in self.hits:
@@ -951,7 +991,7 @@ class App:
                         fn(e)
                         return
             return
-        if self.sleeping:                                 
+        if self.sleeping:
             self.wake()
             return
         for x1, y1, x2, y2, fn in self.hits:
@@ -963,6 +1003,19 @@ class App:
                 self.drag = fn
                 fn(e)
                 return
+
+    def on_drag_motion(self, e):
+        if self.gear_touch_start is not None:
+            start_x, start_y, start_off = self.gear_touch_start
+            threshold = max(8 * self.u, 8)
+            if not self.gear_touch_moved and abs(e.y - start_y) >= threshold:
+                self.gear_touch_moved = True
+            if self.gear_touch_moved:
+                self.gear_off = max(0.0, min(self.gear_max_off, start_off + start_y - e.y))
+                self.dirty = True
+            return
+        if self.drag:
+            self.drag(e)
 
     
     def tick(self):
@@ -1081,6 +1134,15 @@ class App:
                 return str(text)
         return translate(text, self.voice_language)
 
+    def format_date(self, dt):
+        day = self.tr(DAYS[dt.weekday()])
+        month = self.tr(MONTHS[dt.month - 1])
+        if self.voice_language == "en":
+            return f"{day}, {month} {dt.day}, {dt.year}"
+        if self.voice_language in ("fr", "it"):
+            return f"{day} {dt.day} {month} {dt.year}"
+        return f"{day}, {dt.day}. {month} {dt.year}"
+
     def txt(self, x, y, text, color, size, bold=True, anchor="center", mono=False):
         text = self.tr(text)
         self.cv.create_text(x, y, text=text, fill=color, font=self.f(size, bold, mono),
@@ -1137,6 +1199,11 @@ class App:
             self.cv.itemconfigure(item, state="hidden")
 
     def on_release(self, e):
+        if self.gear_touch_start is not None:
+            moved = self.gear_touch_moved
+            self.gear_touch_start, self.gear_touch_moved = None, False
+            if not moved:
+                self._dispatch_click(e)
         self.drag = self.scroll_ref = self.gear_drag_ref = self.hold = None
         if self.alarm_dirty:
             self.save_alarms()
@@ -1580,7 +1647,7 @@ class App:
         sec_y = bbox[3] if bbox else (cy + size * 0.35)
         cv.create_text(sec_x, sec_y, text=dt.strftime("%S"), anchor="sw",
                        fill=ACCENT, tags="dyn", font=sec_font)
-        self.txt(cx, cy + size * 0.66, f"{DAYS[dt.weekday()]}, {dt.day}. {MONTHS[dt.month - 1]} {dt.year}", DIM, 28, False)
+        self.txt(cx, cy + size * 0.66, self.format_date(dt), DIM, 28, False)
         
         idx = self.hint_index(now)
         if self.hint_idx is None or now - self.hint_seen > 1.5:
@@ -2383,12 +2450,14 @@ class App:
         if welcome:
             x, cy2 = px1 + pad + 58 * u, band_top + blocks[0][3] + 36 * u
             for text in ("Wie ist das Wetter?", "Was kannst du?", "Erzähl mir etwas Spannendes"):
-                cw = self.cfont.measure(text) + 44 * u
+                display_text = self.tr(text)
+                cw = self.cfont.measure(display_text) + 44 * u
                 if x + cw > px2 - pad:
                     x, cy2 = px1 + pad + 58 * u, cy2 + 62 * u
                 self.rrect(x, cy2 - 24 * u, x + cw, cy2 + 24 * u, 24 * u, fill=PANEL, outline=ACCENT, width=2)
-                self.txt(x + cw / 2, cy2, text, ACCENT, 19, False)
-                self.hits.append((x, cy2 - 24 * u, x + cw, cy2 + 24 * u, lambda e, tx=text: self.ask_quick(tx)))
+                self.txt(x + cw / 2, cy2, display_text, ACCENT, 19, False)
+                self.hits.append((x, cy2 - 24 * u, x + cw, cy2 + 24 * u,
+                                  lambda e, tx=display_text: self.ask_quick(tx)))
                 x += cw + 14 * u
         if maxoff > 0:
             th = max(30 * u, band_h * band_h / T)
@@ -2714,7 +2783,7 @@ class App:
         )
         self.dirty = True
 
-    def check_updates(self, channel=None):
+    def check_updates(self, channel=None, required_tag=None):
         if self.update_info.get("busy") or self.update_info.get("overlay"):
             return
         selected_channel = channel if channel in ("stable", "beta") else self.update_channel
@@ -2727,7 +2796,7 @@ class App:
         self.dirty = True
 
         def job():
-            result = check_github_update(selected_channel)
+            result = check_github_update(selected_channel, required_tag=required_tag)
             self.q.put(("update_result", result))
             ok, latest, _url, message, tag = result
             if not ok:
@@ -2875,19 +2944,22 @@ class App:
                 self.hits.append((x, y + 16 * u, x + cw, y + 80 * u, lambda e, m=m: self.set_standby_min(m)))
         y += h + 14 * u
         up = self.update_info
-        card_h = 148 * u
+        card_h = 132 * u
         self.rrect(x1, y, x2, y + card_h, 24 * u, fill=CARD2, outline=LINE, width=1)
-        self.txt((x1 + x2) / 2, y + 22 * u, f"Installierte Version  {VERSION}", TEXT, 19, True)
-        bw = 250 * u
-        self.pill((x1 + x2 - bw) / 2, y + 42 * u, (x1 + x2 + bw) / 2, y + 88 * u,
-                  "Prüfe …" if up["busy"] else "Nach Updates suchen",
+        self.txt(x1 + 36 * u, y + 31 * u, "Software updates", TEXT, 23, True, "w")
+        self.txt(x1 + 36 * u, y + 59 * u, f"{self.tr('Installed version')} {VERSION}", DIM, 15, False, "w")
+        bw = 260 * u
+        self.pill(x2 - bw - 28 * u, y + (card_h - 48 * u) / 2,
+                  x2 - 28 * u, y + (card_h + 48 * u) / 2,
+                  "Checking…" if up["busy"] else "Check for updates",
                   PANEL, DIM if up["busy"] else TEXT,
-                  None if up["busy"] else self.check_updates, outline=LINE, size=15)
+                  None if up["busy"] else self.check_updates, outline=LINE, size=14)
         msg_col = ACCENT if up["avail"] else DIM
-        lines, _ = self.wrap(up.get("msg", ""), x2 - x1 - 72 * u)
-        self.cv.create_text((x1 + x2) / 2, y + 111 * u, text="\n".join(self.tr(line) for line in lines[:2]),
-                            fill=msg_col, width=x2 - x1 - 72 * u, anchor="center",
-                            justify="center", font=self.f(14, False), tags="dyn")
+        status_width = max(120 * u, x2 - x1 - bw - 120 * u)
+        lines, _ = self.wrap(up.get("msg", ""), status_width)
+        self.cv.create_text(x1 + 36 * u, y + 96 * u, text=" ".join(self.tr(line) for line in lines[:1]),
+                            fill=msg_col, width=status_width, anchor="w",
+                            justify="left", font=self.f(13, False), tags="dyn")
         return y + card_h + 16 * u
 
     def page_power(self, px1, py1, px2, py2):
