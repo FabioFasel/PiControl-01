@@ -68,7 +68,7 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
-          name: PiControl 01 ${{ steps.ver.outputs.tag }}
+          name: ${{ steps.ver.outputs.tag }}
           prerelease: ${{ steps.ver.outputs.prerelease }}
           make_latest: ${{ steps.ver.outputs.prerelease == 'false' }}
           generate_release_notes: true
