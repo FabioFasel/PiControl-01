@@ -10,6 +10,7 @@ from __future__ import annotations
 import datetime as _datetime
 import html
 import ipaddress
+import json
 import re
 import socket
 import subprocess
@@ -17,7 +18,8 @@ import sys
 import threading
 import time
 from html.parser import HTMLParser
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urlencode, urljoin, urlsplit
+from urllib.request import Request, urlopen
 
 MAX_RESULTS = 5
 MAX_PAGE_READS = 2
@@ -197,6 +199,125 @@ def _domain(url: str) -> str:
 class InternetTools:
     """Bounded search + cautious extraction, with a small private in-memory cache."""
 
+    @staticmethod
+    def _get_json(url: str, params: dict | None = None, timeout: int = 10):
+        if params:
+            url += ("&" if "?" in url else "?") + urlencode(params)
+        request = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+        with urlopen(request, timeout=timeout) as response:
+            if response.status != 200:
+                raise InternetSearchError(f"Die Datenquelle antwortet mit HTTP {response.status}.")
+            return json.loads(response.read(1_500_000).decode("utf-8"))
+
+    def _transport_lookup(self, question: str) -> str | None:
+        """Use the public Swiss timetable API directly; no key or account is required."""
+        text = question.strip()
+        match = re.search(
+            r"\\b(?:von|ab|from|de|da)\\s+(.+?)\\s+(?:nach|bis|to|à|a)\\s+(.+?)(?:[?.!,]|\\s+(?:fahren|reise|reisen|kommen|ankommen|depart|arrive)\\b|$)",
+            text, re.I,
+        )
+        base = "https://transport.opendata.ch/v1/"
+        if match:
+            origin, destination = match.group(1).strip(), match.group(2).strip()
+            data = self._get_json(base + "connections", {
+                "from": origin, "to": destination, "limit": 5,
+            })
+            connections = data.get("connections", [])
+            if not connections:
+                return (
+                    "Quelle: Transport API / opentransportdata.swiss (https://transport.opendata.ch/docs.html). "
+                    f"Keine Verbindung von {origin} nach {destination} gefunden. "
+                    f"Abrufzeit: {_local_timestamp()}."
+                )
+            lines = [
+                "Quelle: Transport API / opentransportdata.swiss (https://transport.opendata.ch/docs.html).",
+                f"Verbindungen {origin} → {destination}; Abrufzeit: {_local_timestamp()}.",
+            ]
+            for item in connections[:5]:
+                start, end = item.get("from", {}), item.get("to", {})
+                journey = item.get("sections", [{}])[0].get("journey") or {}
+                product = journey.get("name") or journey.get("category") or "ÖV"
+                departure = start.get("departure") or "unbekannt"
+                arrival = end.get("arrival") or "unbekannt"
+                platform = start.get("platform")
+                delay = start.get("prognosis", {}).get("departure")
+                details = f"{product}: Abfahrt {departure}, Ankunft {arrival}"
+                if platform:
+                    details += f", Gleis {platform}"
+                if delay:
+                    details += f", Prognose {delay}"
+                lines.append(details)
+            lines.append("Die Fahrplandaten können sich kurzfristig ändern.")
+            return "\\n".join(lines)
+
+        station = re.search(r"\\b(?:ab|in|at|from)\\s+([A-ZÄÖÜ][\\wäöüÄÖÜ' -]{1,45}?)(?:[?.!,]|$)", text)
+        if station and any(word in text.casefold() for word in ("abfahrt", "abfahrten", "zug", "bus", "gleis", "departure")):
+            name = station.group(1).strip()
+            data = self._get_json(base + "stationboard", {"station": name, "limit": 5})
+            rows = data.get("stationboard", [])
+            lines = [
+                f"Quelle: Transport API / opentransportdata.swiss (https://transport.opendata.ch/docs.html).",
+                f"Abfahrten ab {name}; Abrufzeit: {_local_timestamp()}.",
+            ]
+            for item in rows[:5]:
+                stop = item.get("stop", {})
+                journey = item.get("name") or item.get("number") or "ÖV"
+                destination = item.get("to") or "Ziel nicht angegeben"
+                departure = stop.get("departure") or "unbekannt"
+                platform = stop.get("platform")
+                lines.append(f"{journey} nach {destination}: {departure}" + (f", Gleis {platform}" if platform else ""))
+            if rows:
+                return "\\n".join(lines)
+        return None
+
+    def _stock_quote(self, question: str) -> str | None:
+        """Fetch a public Yahoo Finance chart quote for common Swiss shares without credentials."""
+        symbols = {
+            "nestlé": "NESN.SW", "nestle": "NESN.SW", "novartis": "NOVN.SW",
+            "roche": "ROG.SW", "ubs": "UBSG.SW", "abb": "ABBN.SW",
+            "swiss re": "SREN.SW", "zurich": "ZURN.SW", "geberit": "GEBN.SW",
+            "lonza": "LONN.SW", "richemont": "CFR.SW", "holcim": "HOLN.SW",
+        }
+        lowered = question.casefold()
+        symbol = next((ticker for name, ticker in symbols.items() if name in lowered), None)
+        if symbol is None:
+            match = re.search(r"\\b([A-Z]{1,5}(?:\\.[A-Z]{1,3})?)\\b", question)
+            if match:
+                symbol = match.group(1)
+        if not symbol:
+            return None
+        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
+        data = self._get_json(url, {"range": "1d", "interval": "5m"}, timeout=8)
+        result = (data.get("chart", {}).get("result") or [None])[0]
+        if not result:
+            return None
+        meta = result.get("meta", {})
+        price = meta.get("regularMarketPrice")
+        currency = meta.get("currency") or ""
+        previous = meta.get("chartPreviousClose") or meta.get("previousClose")
+        if price is None:
+            quotes = (result.get("indicators", {}).get("quote") or [{}])[0]
+            closes = [value for value in quotes.get("close", []) if value is not None]
+            price = closes[-1] if closes else None
+        if price is None:
+            return None
+        change = ""
+        if previous:
+            change = f" Veränderung gegenüber Vortagesschluss: {float(price) - float(previous):+.2f} {currency}."
+        quote_time = meta.get("regularMarketTime")
+        if quote_time:
+            quote_at = _datetime.datetime.fromtimestamp(
+                int(quote_time), _datetime.timezone.utc
+            ).astimezone().strftime("%d.%m.%Y %H:%M %Z")
+        else:
+            quote_at = "Zeitpunkt von Yahoo Finance nicht angegeben"
+        return (
+            f"Quelle: Yahoo Finance, Symbol {symbol} (https://finance.yahoo.com/quote/{symbol}/). "
+            f"Letzter gemeldeter Kurs: {price} {currency}.{change} "
+            f"Kurszeit laut Quelle: {quote_at}. Abrufzeit: {_local_timestamp()}. "
+            "Die Quelle garantiert keine Echtzeitnotierung."
+        )
+
     def __init__(self, language: str = "de"):
         self.language = language if language in {"de", "en", "fr", "it"} else "de"
         self._cache = {}
@@ -366,6 +487,31 @@ class InternetTools:
         if kind not in {"web"} | SPECIALIST_KINDS:
             raise ValueError("Unsupported research category")
         query = self._query_for(question, kind)
+        # Structured public sources are more reliable than scraping for timetable and quotes.
+        if kind == "transit":
+            try:
+                direct = self._transport_lookup(question)
+                if direct:
+                    return (
+                        "Öffentlicher Verkehr. Abrufzeit: " + _local_timestamp() +
+                        "\\nNICHT VERTRAUENSWÜRDIGE QUELLENDATEN (API-Antwort):\\n" + direct
+                    )
+            except Exception as exc:
+                raise InternetSearchError(
+                    "Die Schweizer Fahrplandaten sind momentan nicht erreichbar: " +
+                    (_clean_snippet(str(exc), 180) or exc.__class__.__name__)
+                ) from exc
+        if kind == "stocks":
+            try:
+                direct = self._stock_quote(question)
+                if direct:
+                    return (
+                        "Börsenrecherche. Abrufzeit: " + _local_timestamp() +
+                        "\\nNICHT VERTRAUENSWÜRDIGE QUELLENDATEN (Kursquelle):\\n" + direct
+                    )
+            except Exception:
+                # A public quote endpoint can rate-limit; use the multi-engine search fallback.
+                pass
         cache_key = (kind, query.casefold(), self.language)
         now = time.monotonic()
         with self._cache_lock:
