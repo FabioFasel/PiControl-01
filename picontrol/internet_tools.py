@@ -279,12 +279,24 @@ class InternetTools:
         )
         if not match:
             return None
-        city = match.group(1).strip()
+        city = re.sub(r"\s+(?:bitte|zeigen|finden|suchen|danke)\b.*$", "", match.group(1).strip(), flags=re.I)
         if city.casefold() in {"meiner nähe", "der nähe", "near me", "my area"}:
             return None
+        cache_key = ("ev-chargers", city.casefold())
+        cached = self._cache.get(cache_key)
+        if cached and time.monotonic() - cached[0] < 300:
+            return cached[1]
         base = "https://api.emobility-prod.prometheon.bfe.admin.ch/ocpi/"
-        payload = self._get_json(base + "locations", {"limit": 1000}, timeout=12, max_bytes=8_000_000)
-        locations = payload.get("data", [])
+        locations = []
+        for offset in range(0, 10_000, 1000):
+            payload = self._get_json(
+                base + "locations", {"limit": 1000, "offset": offset},
+                timeout=15, max_bytes=8_000_000,
+            )
+            page = payload.get("data", [])
+            locations.extend(page)
+            if len(page) < 1000:
+                break
         matches = [
             item for item in locations
             if isinstance(item, dict) and item.get("publish", True)
@@ -292,6 +304,27 @@ class InternetTools:
         ]
         if not matches:
             return None
+        try:
+            since = (_datetime.datetime.now(_datetime.timezone.utc) -
+                     _datetime.timedelta(minutes=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            status_payload = self._get_json(
+                base + "status", {"date_from": since, "limit": 5000},
+                timeout=12, max_bytes=8_000_000,
+            )
+            status_map = {
+                (str(row.get("country_code")), str(row.get("party_id")),
+                 str(row.get("location_id")), str(row.get("evse_uid"))):
+                    (row.get("status"), row.get("last_updated"))
+                for row in status_payload.get("data", []) if isinstance(row, dict)
+            }
+            for item in matches:
+                for evse in item.get("evses") or []:
+                    key = (str(item.get("country_code")), str(item.get("party_id")),
+                           str(item.get("id")), str(evse.get("uid") or evse.get("evse_id")))
+                    if key in status_map:
+                        evse["status"], evse["last_updated"] = status_map[key]
+        except Exception:
+            pass
         def availability(item):
             evses = item.get("evses") or []
             available = sum(1 for evse in evses if str(evse.get("status", "")).upper() == "AVAILABLE")
@@ -318,7 +351,9 @@ class InternetTools:
                 f"{status}{power}. Letzte Standortänderung: {updated}."
             )
         lines.append("Die Verfügbarkeit kann sich kurzfristig ändern; prüfe den Status vor der Anfahrt.")
-        return "\n".join(lines)
+        result = "\n".join(lines)
+        self._cache[cache_key] = (time.monotonic(), result)
+        return result
 
     def _pollen_measurements(self, question: str) -> str | None:
         """Read MeteoSwiss hourly pollen observations for a named Swiss station."""
