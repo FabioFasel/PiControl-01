@@ -282,22 +282,34 @@ class InternetTools:
         return query
 
     def _search(self, query: str, news: bool = False):
+        """Try several public DDGS backends; one blocked engine must not end the search."""
         DDGS = self._ddgs_class()
-        region = {"de": "ch-de", "en": "ch-de", "fr": "ch-fr", "it": "ch-it"}[self.language]
+        region = {"de": "ch-de", "en": "ch-en", "fr": "ch-fr", "it": "ch-it"}[self.language]
         client = DDGS(timeout=8)
+        failures = []
         if news:
+            for backend in ("auto", "bing", "duckduckgo", "yahoo"):
+                try:
+                    items = client.news(
+                        query, region=region, safesearch="moderate",
+                        max_results=MAX_RESULTS, backend=backend,
+                    )
+                    if items:
+                        return list(items)[:MAX_RESULTS]
+                except Exception as exc:
+                    failures.append(f"News/{backend}: {_clean_snippet(str(exc), 100) or exc.__class__.__name__}")
+        for backend in ("auto", "bing", "brave", "duckduckgo", "google", "startpage"):
             try:
-                items = client.news(query, region=region, safesearch="moderate", max_results=MAX_RESULTS)
+                items = client.text(
+                    query, region=region, safesearch="moderate",
+                    max_results=MAX_RESULTS, backend=backend,
+                )
                 if items:
-                    return items[:MAX_RESULTS]
-            except Exception:
-                pass
-        try:
-            return list(client.text(query, region=region, safesearch="moderate",
-                                    max_results=MAX_RESULTS, backend="auto"))[:MAX_RESULTS]
-        except Exception as exc:
-            message = _clean_snippet(str(exc), 220) or exc.__class__.__name__
-            raise InternetSearchError(self._message("search_failed") + " " + message) from exc
+                    return list(items)[:MAX_RESULTS]
+            except Exception as exc:
+                failures.append(f"{backend}: {_clean_snippet(str(exc), 100) or exc.__class__.__name__}")
+        detail = "; ".join(failures[-3:]) or "Alle öffentlichen Suchdienste lieferten keine Treffer."
+        raise InternetSearchError(self._message("search_failed") + " " + detail)
 
     def _read_page(self, url: str) -> str:
         """Read at most 1 MB of a public HTML/text page; redirects are revalidated."""
