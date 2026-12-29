@@ -40,6 +40,14 @@ python3 -m py_compile picontrol/picontrol_gui.py picontrol/raven_core.py picontr
 
 A successful syntax check does not prove that the app works on the Raspberry Pi. Test the actual screen, GPIO parts, audio and update process when your change affects them.
 
+## Alpha and beta testing
+
+The `main` branch is reserved for stable releases. Do not put an alpha or beta version number on `main`.
+
+Test builds are published from the `beta` branch. For a new test build, create or update the work on `beta` and set `picontrol/VERSION` to a new pre-release version, for example `1.0.13 alpha` or `1.0.13 beta`. After the change is pushed to `beta`, GitHub Actions creates a pre-release. PiControl devices with **Alpha-/Beta-Versionen** enabled in Settings can then find and install it.
+
+Devices use the stable channel by default and do not receive pre-release builds unless the test-version switch is enabled.
+
 ## Code and hardware rules
 
 - Use clear names and simple code.
