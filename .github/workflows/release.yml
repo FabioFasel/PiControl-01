@@ -41,6 +41,9 @@ jobs:
 
           labels = set(re.findall(r"[a-z]+", normalized))
           prerelease = bool(labels & {"alpha", "beta", "rc", "dev"})
+          branch = os.environ.get("GITHUB_REF_NAME", "main")
+          if branch == "main" and prerelease:
+              raise SystemExit("Alpha/Beta releases must be published from the beta branch.")
 
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
               out.write(f"tag=v{normalized}\n")
