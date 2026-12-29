@@ -9,6 +9,9 @@ on:
       - "picontrol/picontrol_gui.py"
       - "picontrol/i18n.py"
       - "picontrol/raven_core.py"
+      - "picontrol/internet_tools.py"
+      - "picontrol/requirements-web.txt"
+      - "picontrol/test_internet_tools.py"
       - "picontrol/update_manager.py"
       - "picontrol/VERSION"
 
