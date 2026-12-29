@@ -275,6 +275,29 @@ _TRANSLATIONS["it"].update({
     "Optionen":"Impostazioni","See you soon, {name}! RavenAI will wait until you start it again.":"A presto, {name}! RavenAI attenderà il tuo prossimo avvio.",
 })
 
+
+_TRANSLATIONS["en"].update({
+    "Gute Nacht":"Good night","Guten Morgen":"Good morning","Guten Tag":"Hello","Guten Abend":"Good evening",
+    "Minuten":"Minutes","Sekunden":"Seconds","Stumm":"Muted","Aktiv":"Active",
+    "Mo–Fr":"Mon–Fri","Einmalig":"Once","Wochenende":"Weekend","Runde ":"Lap ",
+    "Passwort: mindestens 8 Zeichen":"Password: at least 8 characters",
+    "RavenAI-Sprache: ":"RavenAI language: ","Dein Name":"Your name",
+})
+_TRANSLATIONS["fr"].update({
+    "Gute Nacht":"Bonne nuit","Guten Morgen":"Bonjour","Guten Tag":"Bonjour","Guten Abend":"Bonsoir",
+    "Minuten":"Minutes","Sekunden":"Secondes","Stumm":"Muet","Aktiv":"Actif",
+    "Mo–Fr":"Lun–Ven","Einmalig":"Une fois","Wochenende":"Week-end","Runde ":"Tour ",
+    "Passwort: mindestens 8 Zeichen":"Mot de passe : 8 caractères minimum",
+    "RavenAI-Sprache: ":"Langue de RavenAI : ","Dein Name":"Votre nom",
+})
+_TRANSLATIONS["it"].update({
+    "Gute Nacht":"Buona notte","Guten Morgen":"Buongiorno","Guten Tag":"Buongiorno","Guten Abend":"Buonasera",
+    "Minuten":"Minuti","Sekunden":"Secondi","Stumm":"Muto","Aktiv":"Attivo",
+    "Mo–Fr":"Lun–Ven","Einmalig":"Una volta","Wochenende":"Fine settimana","Runde ":"Giro ",
+    "Passwort: mindestens 8 Zeichen":"Password: almeno 8 caratteri",
+    "RavenAI-Sprache: ":"Lingua di RavenAI: ","Dein Name":"Il tuo nome",
+})
+
 def translate(text, language="en"):
     value = str(text)
     lang = language if language in LANGUAGES else "en"
