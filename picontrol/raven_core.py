@@ -25,7 +25,7 @@ from pathlib import Path
 CAPTURE_DEV = "plughw:2,0"          
 MIC_CHANNEL = 0                      
 WHISPER_MODEL = "base"               
-LANGUAGE = "de"
+LANGUAGE = "en"
 WHISPER_THREADS = 2
 LANGUAGE_CONFIG = {
     "de": {"whisper": "de", "locale": "de_DE", "voice": "thorsten", "folder": "de/de_DE/thorsten/medium"},
@@ -50,7 +50,7 @@ SPEAK_TYPED = True
 
 def ensure_voice_files(language):
     """Ensure both Piper model and configuration exist; download atomically if needed."""
-    language = language if language in LANGUAGE_CONFIG else "de"
+    language = language if language in LANGUAGE_CONFIG else "en"
     cfg = LANGUAGE_CONFIG[language]
     voice_dir = BASE / "voices"
     voice_dir.mkdir(parents=True, exist_ok=True)
@@ -552,7 +552,7 @@ class Raven(threading.Thread):
             return ""
         audio = (audio / peak * 0.9).astype(np.float32)
         t0 = time.time()
-        segs, _ = self.stt.transcribe(audio, language=LANGUAGE_CONFIG.get(self.language, LANGUAGE_CONFIG['de'])['whisper'], beam_size=1, temperature=0.0,
+        segs, _ = self.stt.transcribe(audio, language=LANGUAGE_CONFIG.get(self.language, LANGUAGE_CONFIG['en'])['whisper'], beam_size=1, temperature=0.0,
                                       without_timestamps=True, vad_filter=True,
                                       vad_parameters={"min_silence_duration_ms": 500},
                                       condition_on_previous_text=False, no_speech_threshold=0.6)
