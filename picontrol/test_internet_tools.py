@@ -3,6 +3,7 @@ import unittest
 
 from internet_tools import (
     _PageText,
+    InternetTools,
     detect_query_type,
     sanitize_search_query,
 )
@@ -44,6 +45,39 @@ class QueryRoutingTests(unittest.TestCase):
 
     def test_normal_knowledge_question_stays_local(self):
         self.assertIsNone(detect_query_type("Wie funktioniert ein Elektromotor?"))
+
+
+class DirectSourceTests(unittest.TestCase):
+    def test_public_transport_api_route_is_formatted(self):
+        tools = InternetTools("de")
+        tools._get_json = lambda url, params=None, timeout=10: {
+            "connections": [{
+                "from": {"departure": "2026-12-29T12:00:00+01:00", "platform": "4"},
+                "to": {"arrival": "2026-12-29T13:00:00+01:00"},
+                "sections": [{"journey": {"name": "IC 1"}}],
+            }]
+        }
+        result = tools._transport_lookup("Wann fährt der Zug von Lausanne nach Bern?")
+        self.assertIn("Lausanne", result)
+        self.assertIn("Bern", result)
+        self.assertIn("IC 1", result)
+        self.assertIn("Gleis 4", result)
+
+    def test_public_stock_quote_uses_symbol_and_timestamp(self):
+        tools = InternetTools("de")
+        tools._get_json = lambda url, params=None, timeout=10: {
+            "chart": {"result": [{
+                "meta": {"regularMarketPrice": 80.0, "currency": "CHF",
+                         "chartPreviousClose": 79.0, "regularMarketTime": 1798542000}
+            }]}
+        }
+        result = tools._stock_quote("Wie steht die Nestlé-Aktie?")
+        self.assertIn("NESN.SW", result)
+        self.assertIn("80.0 CHF", result)
+        self.assertIn("Abrufzeit", result)
+
+    def test_unknown_stock_returns_none_for_web_fallback(self):
+        self.assertIsNone(InternetTools("de")._stock_quote("Wie steht eine unbekannte Aktie?"))
 
 
 class PrivacyAndExtractionTests(unittest.TestCase):
