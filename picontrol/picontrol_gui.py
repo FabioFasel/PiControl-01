@@ -1070,6 +1070,7 @@ class App:
         # Catalog changes are included in the matching pre-release archive.
         # English is also the default for Raven speech recognition and voice output.
         # Profile and weather settings use the same language catalog as every other page.
+        # Keep Raven's fallback language aligned with the GUI default.
         try:
             from i18n import translate
         except ImportError:
