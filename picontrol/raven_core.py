@@ -375,7 +375,7 @@ class Raven(threading.Thread):
     
     def set_language(self, language):
         """Switch speech recognition and download the selected Piper voice in the background."""
-        language = language if language in LANGUAGE_CONFIG else "de"
+        language = language if language in LANGUAGE_CONFIG else "en"
         self.language = language
 
         def job():
