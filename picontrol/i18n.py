@@ -126,6 +126,69 @@ _TRANSLATIONS = {
         "Verbinden":"Connetti","Abbrechen":"Annulla","Schlummern 5 Min":"Posticipa 5 min"
     },
 }
+
+_TRANSLATIONS["de"].update({
+    "Interface language":"Oberflächensprache",
+    "Also changes RavenAI language":"Ändert auch die Sprache von RavenAI",
+})
+_TRANSLATIONS["en"].update({
+    "Profil":"Profile","Optionen":"Settings","Aus":"Power","RavenAI":"RavenAI",
+    "Einstellungen":"Settings","Herunterfahren":"Power off","Neu":"New","WLAN":"Wi-Fi",
+    "Sprache von RavenAI":"Interface language","RavenAI-Sprache:":"RavenAI language:",
+    "RavenAI liest seine Antworten laut vor.":"RavenAI reads its responses aloud.",
+    "Stand-by nach":"Standby after","ohne Berührung und ohne Sprachbefehl":"without touch or voice input",
+    "Bis bald, ":"See you soon, ","Ja, jetzt herunterfahren":"Yes, power off now",
+    "Installierte Version  ":"Installed version  ","Runde ":"Lap ","Min":"min",
+    "Uhr":"Clock","Regler":"Controls","RavenAI":"RavenAI","Optionen":"Settings","Aus":"Power",
+    "Mikrofon":"Microphone","Helligkeit":"Brightness","Lautstärke":"Volume",
+    "GPIO-Bibliothek":"GPIO library","Drehregler Lautstärke":"Volume rotary encoder",
+    "Drehregler Helligkeit":"Brightness rotary encoder","Taster SW3 (GPIO 5)":"SW3 button (GPIO 5)",
+    "Mikrofon / LED (GPIO 26)":"Microphone / LED (GPIO 26)","Audio-Regler":"Audio control",
+    "Display-Helligkeit":"Display brightness","Suche Netzwerke …":"Searching for networks…",
+    "Keine Netzwerke gefunden":"No networks found","Verbunden mit":"Connected to",
+    "Nicht verbunden":"Not connected","Verbinde …":"Connecting…","Verbunden":"Connected",
+    "Gespeichert":"Saved","Gesichert":"Secured","Offen":"Open",
+    "Antworten vorlesen":"Read responses aloud","Stand-by":"Standby",
+    "Alpha-/Beta-Versionen":"Alpha/beta versions",
+    "Neueste Testversionen zusätzlich zu Stable anzeigen.":"Also show the latest test releases.",
+    "Nach Updates suchen":"Check for updates","Prüfe …":"Checking…",
+    "Nur stabile Vollversionen werden angezeigt.":"Only stable releases are shown.",
+    "Alpha- und Beta-Versionen sind jetzt aktiviert.":"Alpha and beta releases are now enabled.",
+    "Wichtiges Update wird automatisch installiert …":"An important update will be installed automatically…",
+    "Update-Kanal: Testversionen":"Update channel: test releases","Update-Kanal: Stable":"Update channel: stable",
+    "Suche nach einer neuen Version …":"Checking for a new version…","Du bist auf dem neuesten Stand.":"You are up to date.",
+    "Update fehlgeschlagen":"Update failed","Schliessen":"Close",
+    "PiControl wird aktualisiert":"Updating PiControl","Bitte warten …":"Please wait…",
+    "Bitte Raspberry Pi nicht ausschalten.":"Do not turn off the Raspberry Pi.",
+    "FEHLT":"MISSING","OK":"OK","Tippen zum Abbrechen":"Tap to cancel",
+})
+_TRANSLATIONS["fr"].update({
+    "Interface language":"Langue de l’interface","Also changes RavenAI language":"Change aussi la langue de RavenAI",
+    "Profil":"Profil","Optionen":"Paramètres","Aus":"Éteindre","RavenAI":"RavenAI",
+    "Mikrofon":"Microphone","Stand-by":"Veille","Suche Netzwerke …":"Recherche des réseaux…",
+    "Keine Netzwerke gefunden":"Aucun réseau trouvé","Nicht verbunden":"Non connecté",
+    "Verbinde …":"Connexion…","Verbunden":"Connecté","Gespeichert":"Enregistré","Gesichert":"Sécurisé",
+    "Offen":"Ouvert","Antworten vorlesen":"Lire les réponses à voix haute",
+    "Alpha-/Beta-Versionen":"Versions alpha/bêta","Nach Updates suchen":"Rechercher des mises à jour",
+    "Update fehlgeschlagen":"Échec de la mise à jour","Schliessen":"Fermer",
+    "PiControl wird aktualisiert":"Mise à jour de PiControl","Bitte warten …":"Veuillez patienter…",
+    "Bitte Raspberry Pi nicht ausschalten.":"N’éteignez pas le Raspberry Pi.",
+    "Tippen zum Abbrechen":"Toucher pour annuler",
+})
+_TRANSLATIONS["it"].update({
+    "Interface language":"Lingua dell’interfaccia","Also changes RavenAI language":"Cambia anche la lingua di RavenAI",
+    "Profil":"Profilo","Optionen":"Impostazioni","Aus":"Spegni","RavenAI":"RavenAI",
+    "Mikrofon":"Microfono","Stand-by":"Stand-by","Suche Netzwerke …":"Ricerca reti…",
+    "Keine Netzwerke gefunden":"Nessuna rete trovata","Nicht verbunden":"Non connesso",
+    "Verbinde …":"Connessione…","Verbunden":"Connesso","Gespeichert":"Salvato","Gesichert":"Protetto",
+    "Offen":"Aperto","Antworten vorlesen":"Leggi le risposte ad alta voce",
+    "Alpha-/Beta-Versionen":"Versioni alpha/beta","Nach Updates suchen":"Cerca aggiornamenti",
+    "Update fehlgeschlagen":"Aggiornamento non riuscito","Schliessen":"Chiudi",
+    "PiControl wird aktualisiert":"Aggiornamento di PiControl","Bitte warten …":"Attendere…",
+    "Bitte Raspberry Pi nicht ausschalten.":"Non spegnere il Raspberry Pi.",
+    "Tippen zum Abbrechen":"Tocca per annullare",
+})
+
 # German source strings are already correct; add common runtime fragments here.
 def translate(text, language="en"):
     value = str(text)
