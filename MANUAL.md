@@ -174,7 +174,7 @@ PiControl uses this folder:
 ├── picontrol/
 │   ├── picontrol_gui.py
 │   ├── raven_core.py
-│   │   ├── wetter.py
+│   ├── wetter.py
 │   ├── internet_tools.py
 │   ├── requirements-web.txt
 │   ├── update_manager.py
