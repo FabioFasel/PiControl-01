@@ -1,10 +1,9 @@
-name: Tag versions and publish stable releases
+name: Tag versions and publish releases
 
 on:
   push:
     branches:
       - main
-      - beta
     paths:
       - "picontrol/picontrol_gui.py"
       - "picontrol/raven_core.py"
@@ -41,10 +40,6 @@ jobs:
 
           labels = set(re.findall(r"[a-z]+", normalized))
           prerelease = bool(labels & {"alpha", "beta", "rc", "dev"})
-          branch = os.environ.get("GITHUB_REF_NAME", "main")
-          if branch == "main" and prerelease:
-              raise SystemExit("Alpha/Beta releases must be published from the beta branch.")
-
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
               out.write(f"tag=v{normalized}\n")
               out.write(f"prerelease={'true' if prerelease else 'false'}\n")
