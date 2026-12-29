@@ -23,6 +23,11 @@ from pathlib import Path
 
 try:
     import internet_tools
+except ImportError:
+    try:
+        from . import internet_tools
+    except Exception:
+        internet_tools = None
 except Exception:
     internet_tools = None
 
@@ -676,6 +681,34 @@ class Raven(threading.Thread):
     def cur_model(self):
         return self.cur_mode()["model"]
 
+    def select_available_model(self):
+        """Refresh Ollama model tags and fall back to an installed PiControl mode."""
+        if not self.requests:
+            return
+        try:
+            response = self.requests.get(
+                OLLAMA_URL.replace("/api/chat", "/api/tags"), timeout=4
+            )
+            response.raise_for_status()
+            self.installed = {
+                str(item.get("name", "")).strip()
+                for item in response.json().get("models", [])
+                if isinstance(item, dict)
+            }
+            preferred = self.mode if self.mode in MODES else DEFAULT_MODE
+            preferred_name = MODES[preferred]["model"]
+            if preferred_name in self.installed or preferred_name + ":latest" in self.installed:
+                return
+            for candidate in MODE_ORDER:
+                candidate_name = MODES[candidate]["model"]
+                if candidate_name in self.installed or candidate_name + ":latest" in self.installed:
+                    self.mode = candidate
+                    self.status_note = f"Modell {preferred_name} fehlt – verwende {candidate_name}"
+                    return
+        except Exception:
+            # A temporary local Ollama problem must not prevent the online lookup itself.
+            return
+
     def system_for(self, model):
         prompt = SYSTEM_PROMPT.replace("@LANGUAGE@", LANGUAGE_NAMES.get(self.language, "Deutsch"))
         return prompt.replace("@MODEL@", model_info(model))
@@ -863,6 +896,7 @@ class Raven(threading.Thread):
             self.history += [{"role": "user", "content": question}, {"role": "assistant", "content": fixed}]
             out(fixed)
             return
+        self.select_available_model()
         mode = self.cur_mode()
         base = self.system_for(mode["model"])
         level = self.length_level(question)
@@ -944,7 +978,22 @@ class Raven(threading.Thread):
             resp = getattr(exc, "response", None)
             if resp is not None and resp.status_code == 404:
                 self.error = f"Modell fehlt: ollama pull {mode['model']}"[:120]
-                entry["text"] = self.answer = "Dieses Modell ist noch nicht installiert."
+                if content != question and internet_tools is not None:
+                    source_lines = [
+                        line for line in content.splitlines()
+                        if line.startswith(("Quelle ", "Domain:", "URL:", "Suchausschnitt:",
+                                            "Abrufzeit auf diesem Gerät:", "Vom Suchdienst"))
+                    ]
+                    fallback = (
+                        "Ich habe Webquellen gefunden, kann sie aber ohne installiertes "
+                        "Sprachmodell nicht zusammenfassen. " + " ".join(source_lines[:16])
+                    )
+                    entry["text"] = self.answer = fallback[:1800]
+                else:
+                    entry["text"] = self.answer = (
+                        f"Kein passendes Sprachmodell ist installiert ({mode['model']}). "
+                        "Bitte in Ollama ein verfügbares PiControl-Modell auswählen oder installieren."
+                    )
             else:
                 self.error = f"Ollama: {exc}"[:120]
                 entry["text"] = self.answer = "Ich kann mein Sprachmodell gerade nicht erreichen."
