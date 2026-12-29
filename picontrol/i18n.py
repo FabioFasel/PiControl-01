@@ -582,3 +582,16 @@ _TRANSLATIONS["it"].update({
     "Ich kann mein Sprachmodell gerade nicht erreichen.": "Non riesco a raggiungere il mio modello linguistico in questo momento.",
     "Das hat leider nicht geklappt.": "Purtroppo non ha funzionato.",
 })
+
+_TRANSLATIONS["en"].update({
+    "Minute": "Minute", "Minuten": "Minutes",
+    "Sekunde": "Second", "Sekunden": "Seconds",
+})
+_TRANSLATIONS["fr"].update({
+    "Minute": "minute", "Minuten": "minutes",
+    "Sekunde": "seconde", "Sekunden": "secondes",
+})
+_TRANSLATIONS["it"].update({
+    "Minute": "minuto", "Minuten": "minuti",
+    "Sekunde": "secondo", "Sekunden": "secondi",
+})
