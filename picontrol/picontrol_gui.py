@@ -1565,7 +1565,7 @@ class App:
         cy = y1 + rh * 0.46
         h = dt.hour
         greet = "Gute Nacht" if h < 5 or h >= 22 else "Guten Morgen" if h < 11 else "Guten Tag" if h < 17 else "Guten Abend"
-        self.txt(cx, cy - size * 0.78, f"{greet}, {self.user_name}", ACCENT, 26)
+        self.txt(cx, cy - size * 0.78, f"{self.tr(greet)}, {self.user_name}", ACCENT, 26)
         main_font = ("DejaVu Sans Mono", -size, "bold")
         sec_font = ("DejaVu Sans Mono", -sec, "bold")
         main_id = cv.create_text(cx - 26 * u, cy, text=dt.strftime("%H:%M"), anchor="center",
@@ -2889,7 +2889,7 @@ class App:
         u, cx, cy = self.u, (px1 + px2) / 2, (py1 + py2) / 2
         self.icon("power", cx, cy - 120 * u, 54 * u, ACCENT, PANEL)
         self.txt(cx, cy - 10 * u, "Herunterfahren", TEXT, 34)
-        self.txt(cx, cy + 34 * u, f"Bis bald, {self.user_name}! RavenAI wartet, bis du ihn wieder startest.", DIM, 19, False)
+        self.txt(cx, cy + 34 * u, self.tr("See you soon, {name}! RavenAI will wait until you start it again.").format(name=self.user_name), DIM, 19, False)
         ask = time.time() < self.confirm_until
         bw, bh, by = 400 * u, 84 * u, cy + 120 * u
         ac = self.ease("conf", 1.0 if ask else 0.0, 14.0, 0.0)         
