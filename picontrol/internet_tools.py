@@ -299,12 +299,8 @@ class InternetTools:
         with urlopen(request, timeout=10) as response:
             raw = response.read(700_000)
         decoded = raw.decode("latin-1", errors="replace")
-        try:
-            dialect = csv.Sniffer().sniff(decoded[:4096], delimiters=";,")
-        except csv.Error:
-            dialect = csv.excel
-            dialect.delimiter = ";"
-        rows = list(csv.DictReader(decoded.splitlines(), dialect=dialect))
+        delimiter = ";" if decoded[:4096].count(";") >= decoded[:4096].count(",") else ","
+        rows = list(csv.DictReader(decoded.splitlines(), delimiter=delimiter))
         rows = [row for row in rows if row and any(str(v or "").strip() for v in row.values())]
         if not rows:
             raise InternetSearchError(f"MeteoSwiss liefert derzeit keine Pollenmesswerte für {city}.")
@@ -562,7 +558,7 @@ class InternetTools:
                 if direct:
                     return (
                         "Luftqualität und Pollen. Abrufzeit: " + _local_timestamp() +
-                        "\\nNICHT VERTRAUENSWÜRDIGE QUELLENDATEN (MeteoSwiss-Messdaten):\\n" + direct
+                        "\nNICHT VERTRAUENSWÜRDIGE QUELLENDATEN (MeteoSwiss-Messdaten):\n" + direct
                     )
             except Exception as exc:
                 # If a requested station feed is unavailable, report it rather than inventing values.
@@ -576,7 +572,7 @@ class InternetTools:
                 if direct:
                     return (
                         "Börsenrecherche. Abrufzeit: " + _local_timestamp() +
-                        "\\nNICHT VERTRAUENSWÜRDIGE QUELLENDATEN (Kursquelle):\\n" + direct
+                        "\nNICHT VERTRAUENSWÜRDIGE QUELLENDATEN (Kursquelle):\n" + direct
                     )
             except Exception:
                 # A public quote endpoint can rate-limit; use the multi-engine search fallback.
