@@ -298,6 +298,20 @@ _TRANSLATIONS["it"].update({
     "RavenAI-Sprache: ":"Lingua di RavenAI: ","Dein Name":"Il tuo nome",
 })
 
+
+_TRANSLATIONS["en"].update({
+    "Dein Name":"Your name","Wetter-Standort":"Weather location",
+    "Dafür fragt RavenAI das Wetter ab. Ausland: „Paris, FR“.":"RavenAI uses this location to retrieve the weather. For another country: “Paris, FR”.",
+})
+_TRANSLATIONS["fr"].update({
+    "Dein Name":"Votre nom","Wetter-Standort":"Lieu météo",
+    "Dafür fragt RavenAI das Wetter ab. Ausland: „Paris, FR“.":"RavenAI utilise ce lieu pour obtenir la météo. Pour l’étranger : « Paris, FR ».",
+})
+_TRANSLATIONS["it"].update({
+    "Dein Name":"Il tuo nome","Wetter-Standort":"Località meteo",
+    "Dafür fragt RavenAI das Wetter ab. Ausland: „Paris, FR“.":"RavenAI usa questa località per ottenere il meteo. Per l’estero: «Paris, FR».",
+})
+
 def translate(text, language="en"):
     value = str(text)
     lang = language if language in LANGUAGES else "en"
