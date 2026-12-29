@@ -232,6 +232,25 @@ _TRANSLATIONS["it"].update({
     "Es läuft gerade kein Timer.":"Nessun timer è in esecuzione.","Du: ":"Tu: "
 })
 
+
+_TRANSLATIONS["en"].update({
+    "+  Wecker hinzufügen":"+  Add alarm","+  Neuer Chat":"+  New chat",
+    "Hello {name}! I am Raven. Say “Raven” or type your question.":"Hello {name}! I am Raven. Say “Raven” or type your question.",
+})
+_TRANSLATIONS["de"].update({
+    "Hello {name}! I am Raven. Say “Raven” or type your question.":"Hallo {name}! Ich bin Raven. Sag „Raven“ oder tippe deine Frage.",
+})
+_TRANSLATIONS["fr"].update({
+    "+  Wecker hinzufügen":"+  Ajouter une alarme","+  Neuer Chat":"+  Nouvelle discussion",
+    "Hello {name}! I am Raven. Say “Raven” or type your question.":"Bonjour {name} ! Je suis Raven. Dites « Raven » ou saisissez votre question.",
+    "So begrüßt dich die Uhr, und so spricht dich RavenAI an.":"Voici comment l’horloge vous salue et comment RavenAI s’adresse à vous.",
+})
+_TRANSLATIONS["it"].update({
+    "+  Wecker hinzufügen":"+  Aggiungi sveglia","+  Neuer Chat":"+  Nuova chat",
+    "Hello {name}! I am Raven. Say “Raven” or type your question.":"Ciao {name}! Sono Raven. Di’ «Raven» oppure scrivi la tua domanda.",
+    "So begrüßt dich die Uhr, und so spricht dich RavenAI an.":"Ecco come ti saluta l’orologio e come ti chiama RavenAI.",
+})
+
 def translate(text, language="en"):
     value = str(text)
     lang = language if language in LANGUAGES else "en"
@@ -241,6 +260,9 @@ def translate(text, language="en"):
     if value in table:
         return table[value]
     # Translate common formatted labels without touching user-entered text.
+    for source, target in table.items():
+        if source.endswith(" ") and value.startswith(source):
+            return target + value[len(source):]
     for source, target in (
         ("WLAN verbunden: ", "Wi-Fi connected: "),
         ("RavenAI-Sprache: ", "RavenAI language: "),
