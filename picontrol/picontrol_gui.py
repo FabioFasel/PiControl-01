@@ -1787,7 +1787,8 @@ class App:
             cw = (c2 - c1 - 14 * u) / 2
             for k, mins in enumerate((1, 5, 10, 15)):
                 x, y = c1 + (k % 2) * (cw + 14 * u), y1 + rh * 0.2 + (k // 2) * 66 * u
-                self.pill(x, y - 26 * u, x + cw, y + 26 * u, f"{mins} Min", PANEL, TEXT, lambda m=mins: self.tm_preset(m))
+                unit = self.tr("Minute" if mins == 1 else "Minuten")
+                self.pill(x, y - 26 * u, x + cw, y + 26 * u, f"{mins} {unit}", PANEL, TEXT, lambda m=mins: self.tm_preset(m))
             ok, sy = self.tm_set > 0, y1 + rh * 0.74
             self.pill(c1, sy - 38 * u, c2, sy + 38 * u, "Start", ACCENT if ok else CARD2, "white" if ok else DIM,
                       self.tm_start if ok else None, outline=ACCENT if ok else LINE, size=24)
@@ -2456,8 +2457,9 @@ class App:
                     x, cy2 = px1 + pad + 58 * u, cy2 + 62 * u
                 self.rrect(x, cy2 - 24 * u, x + cw, cy2 + 24 * u, 24 * u, fill=PANEL, outline=ACCENT, width=2)
                 self.txt(x + cw / 2, cy2, display_text, ACCENT, 19, False)
+                quick_prompt = "Wie ist das Wetter?" if text == "Wie ist das Wetter?" else display_text
                 self.hits.append((x, cy2 - 24 * u, x + cw, cy2 + 24 * u,
-                                  lambda e, tx=display_text: self.ask_quick(tx)))
+                                  lambda e, tx=quick_prompt: self.ask_quick(tx)))
                 x += cw + 14 * u
         if maxoff > 0:
             th = max(30 * u, band_h * band_h / T)
@@ -2939,7 +2941,8 @@ class App:
             x, sel = cx1 + k * (cw + 10 * u), m == self.standby_min
             self.rrect(x, y + 26 * u, x + cw, y + 70 * u, 22 * u, fill=(ACCENT if on else LINE) if sel else PANEL,
                        outline="" if sel else LINE, width=1)
-            self.txt(x + cw / 2, y + 48 * u, f"{m} Min", ("white" if on else DIM) if sel else (TEXT if on else DIM), 17)
+            unit = self.tr("Minute" if m == 1 else "Minuten")
+            self.txt(x + cw / 2, y + 48 * u, f"{m} {unit}", ("white" if on else DIM) if sel else (TEXT if on else DIM), 17)
             if on:
                 self.hits.append((x, y + 16 * u, x + cw, y + 80 * u, lambda e, m=m: self.set_standby_min(m)))
         y += h + 14 * u
