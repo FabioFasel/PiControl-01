@@ -41,6 +41,11 @@ except Exception:
     except Exception:
         update_manager = None
 
+try:
+    from .versioning import parse_version, is_test_release, release_matches_channel
+except ImportError:
+    from versioning import parse_version, is_test_release, release_matches_channel
+
 BASE = Path(__file__).resolve().parent
 VERSION_FILE = BASE / "VERSION"
 
@@ -263,18 +268,6 @@ def nm_split(line):
     return [p.replace("\\:", ":").replace("\\\\", "\\") for p in re.split(r"(?<!\\):", line)]
 
 
-def parse_version(v):
-    text = str(v).strip().lower()
-    nums = re.findall(r"\d+", text)
-    core = tuple(int(n) for n in nums[:3])
-    core += (0,) * (3 - len(core))
-    match = re.search(r"(dev|alpha|beta|rc)(?:[\s._-]*([0-9]+))?", text)
-    if match:
-        rank = {"dev": 0, "alpha": 1, "beta": 2, "rc": 3}[match.group(1)]
-        return core + (0, rank, int(match.group(2) or 0))
-    return core + (1, 0, 0)
-
-
 def check_github_update(channel="stable", required_tag=None):
     """Return the newest allowed release, or the exact maintainer-required tag."""
     channel = "beta" if channel == "beta" else "stable"
@@ -307,9 +300,11 @@ def check_github_update(channel="stable", required_tag=None):
             tag = str(selected.get("tag_name") or "").strip()
             version = tag[1:] if tag.lower().startswith("v") else tag
             is_prerelease = bool(selected.get("prerelease"))
-            is_alpha_or_beta = bool(re.search(r"-(alpha|beta)(?:[.-][0-9]+)?$", version, re.IGNORECASE))
+            is_alpha_or_beta = is_test_release(version)
             if is_prerelease and not is_alpha_or_beta:
                 return False, "", "", "Das markierte Vorab-Update ist weder Alpha noch Beta.", ""
+            if not release_matches_channel(version, is_prerelease, channel):
+                return False, "", "", "Alpha- und Beta-Updates sind in den Einstellungen deaktiviert oder das Release ist falsch markiert.", ""
             if not is_prerelease and is_alpha_or_beta:
                 return False, "", "", "Die markierte Vorab-Version ist nicht als Vorab-Release gekennzeichnet.", ""
             if parse_version(version) > parse_version(VERSION):
@@ -326,10 +321,8 @@ def check_github_update(channel="stable", required_tag=None):
             if not tag:
                 continue
             version = tag[1:] if tag.lower().startswith("v") else tag
-            is_alpha_or_beta = bool(re.search(r"-(alpha|beta)(?:[.-][0-9]+)?$", version, re.IGNORECASE))
-            if channel == "stable" and is_prerelease:
-                continue
-            if channel == "beta" and is_prerelease and not is_alpha_or_beta:
+            is_alpha_or_beta = is_test_release(version)
+            if not release_matches_channel(version, is_prerelease, channel):
                 continue
             candidates.append((parse_version(version), version, tag, release.get("html_url", "")))
 
@@ -541,6 +534,7 @@ class App:
         if self.raven:
             self.raven.user_name = self.user_name
             self.raven.language = self.voice_language
+            self.raven.location = self.location
             if self.read_settings().get("mode") in raven_core.MODES:
                 self.raven.mode = self.read_settings()["mode"]
             self.raven.command_hook = self.raven_command          
@@ -718,9 +712,8 @@ class App:
             if d:
                 self.important_check_at = time.time() + 300
                 if not self.update_info.get("busy") and not self.update_info.get("overlay"):
-                    self.toast("Wichtiges Update wird automatisch installiert …")
-                    is_test = bool(re.search(r"-(alpha|beta)(?:[.-][0-9]+)?$", str(d), re.IGNORECASE))
-                    self.check_updates(channel="beta" if is_test else "stable", required_tag=str(d))
+                    # A mandatory update must never override the user's selected release channel.
+                    self.check_updates(channel=self.update_channel, required_tag=str(d))
             else:
                 self.important_check_at = time.time() + 60
         elif kind == "update_result":
@@ -907,6 +900,7 @@ class App:
         self.location = ort
         self.write_settings(ort=ort)
         if self.raven:
+            self.raven.location = ort
             self.raven.weather_cache = (0.0, "")          
         self.toast(msg)
 
@@ -1525,9 +1519,6 @@ class App:
             self.txt(px1 + 38 * u, py1 + 44 * u, TITLES[self.page], TEXT, 24, True, "w")
             self.rrect(px1 + 38 * u, py1 + 68 * u, px1 + 78 * u, py1 + 72 * u, 2 * u, fill=ACCENT)
             self.draw_status(px2 - 38 * u, py1 + 44 * u)
-        if pt < 0.3:                                      
-            for attr in WINS:
-                self.hide_win(attr)
         cv.fade = 1.0
         ao = self.ease("osd", 1.0 if (self.osd_text and self.page in (2, 3, 4)) else 0.0, 18.0, 0.0)
         if ao > 0.02:
@@ -1566,10 +1557,10 @@ class App:
             parts.append(("RavenAI aus", DIM))
         elif rv.state == "loading":
             parts.append(("RavenAI lädt …", AMBER))
-        elif rv.error:
-            parts.append(("RavenAI: Fehler", AMBER))
         elif getattr(rv, "status_note", ""):
             parts.append((rv.status_note, DIM))
+        elif rv.error:
+            parts.append(("RavenAI: Fehler", AMBER))
         if self.muted:
             parts.insert(0, ("Mikrofon stumm", ACCENT))
         for text, color in reversed(parts):

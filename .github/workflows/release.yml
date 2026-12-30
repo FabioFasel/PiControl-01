@@ -6,9 +6,15 @@ on:
       - main
       - development
     paths:
+      - ".github/workflows/release.yml"
       - "picontrol/picontrol_gui.py"
+      - "picontrol/versioning.py"
+      - "picontrol/test_versioning.py"
       - "picontrol/i18n.py"
       - "picontrol/raven_core.py"
+      - "picontrol/internet_tools.py"
+      - "picontrol/requirements-web.txt"
+      - "picontrol/test_internet_tools.py"
       - "picontrol/update_manager.py"
       - "picontrol/VERSION"
 
@@ -47,6 +53,11 @@ jobs:
               out.write(f"prerelease={'true' if prerelease else 'false'}\n")
           PY
 
+      - name: Run syntax and offline regression tests before publishing
+        run: |
+          python3 -m compileall -q picontrol
+          PYTHONPATH=picontrol python3 -m unittest discover -s picontrol -p "test_*.py" -v
+
       - name: Check if tag already exists
         id: tag_check
         run: |
@@ -75,6 +86,33 @@ jobs:
           git tag -f "${{ steps.ver.outputs.tag }}"
           git push --force origin "${{ steps.ver.outputs.tag }}"
 
+      - name: Build commit-based release notes
+        if: steps.ver.outputs.prerelease == 'true' || steps.tag_check.outputs.exists == 'false' || steps.release_check.outputs.exists == 'false' || contains(github.event.head_commit.message, '[refresh-release]')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CURRENT_TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          PREVIOUS_TAG="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,publishedAt --jq 'map(select(.tagName != env.CURRENT_TAG)) | sort_by(.publishedAt) | reverse | .[0].tagName // empty')"
+          if [[ -n "$PREVIOUS_TAG" ]]; then
+            mapfile -t COMMITS < <(git log --reverse --format='%s' "$PREVIOUS_TAG..HEAD")
+          else
+            mapfile -t COMMITS < <(git log --reverse --format='%s')
+          fi
+          {
+            echo "## What's Changed"
+            if [[ ${#COMMITS[@]} -eq 0 ]]; then
+              echo "- No commits since the previous release."
+            else
+              for MESSAGE in "${COMMITS[@]}"; do
+                [[ -n "$MESSAGE" ]] && printf -- '- %s\n' "$MESSAGE"
+              done
+            fi
+            if [[ -n "$PREVIOUS_TAG" ]]; then
+              echo
+              echo "**Full Changelog**: https://github.com/$GITHUB_REPOSITORY/compare/$PREVIOUS_TAG...$CURRENT_TAG"
+            fi
+          } > release-notes.md
+
       - name: Publish GitHub Release
         if: steps.ver.outputs.prerelease == 'true' || steps.tag_check.outputs.exists == 'false' || steps.release_check.outputs.exists == 'false' || contains(github.event.head_commit.message, '[refresh-release]')
         uses: softprops/action-gh-release@v3
@@ -83,4 +121,5 @@ jobs:
           name: ${{ steps.ver.outputs.tag }}
           prerelease: ${{ steps.ver.outputs.prerelease }}
           make_latest: ${{ steps.ver.outputs.prerelease == 'false' }}
-          generate_release_notes: true
+          body_path: release-notes.md
+          generate_release_notes: false

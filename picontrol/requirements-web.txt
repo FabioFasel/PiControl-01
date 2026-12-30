@@ -1,0 +1,2 @@
+# Optional dependency for accountless public web search. Installed on first explicit web request if missing.
+ddgs>=9.16,<10

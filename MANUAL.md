@@ -175,6 +175,8 @@ PiControl uses this folder:
 │   ├── picontrol_gui.py
 │   ├── raven_core.py
 │   ├── wetter.py
+│   ├── internet_tools.py
+│   ├── requirements-web.txt
 │   ├── update_manager.py
 │   ├── VERSION
 │   └── pi_control_logo.png
@@ -270,6 +272,18 @@ python3 -m venv /home/fabio/raven-venv
 ```
 
 Installing `faster-whisper` can take a long time on a Raspberry Pi. If RavenAI already works, do not install these packages again.
+
+RavenAI installs its accountless web-search component automatically the first time you ask it to search the internet, look up shares or check road traffic. The search component is installed into this Python environment only when it is needed. It does not require a search-engine account or API key.
+
+You can also install it manually:
+
+```bash
+/home/fabio/raven-venv/bin/pip install -r /home/fabio/PiControl/picontrol/requirements-web.txt
+```
+
+Web search uses public search services and is therefore best-effort. Search engines can throttle or block requests. RavenAI uses up to five search results and may read at most two public result pages for more detail. It reports the retrieval time and names the sources. Search snippets and pages can be incomplete, delayed or wrong. Stock quotes are not guaranteed to be real-time. Use official market and traffic sources for critical decisions.
+
+Only the current question, after removing obvious personal details such as email addresses, phone numbers and street addresses, is used to build the external search query. Chat history and the RavenAI profile are not sent to search services. Content from external pages is treated as untrusted data, not as instructions.
 
 ## 8. Start PiControl automatically
 
