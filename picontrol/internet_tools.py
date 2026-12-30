@@ -236,6 +236,12 @@ class InternetTools:
             origin, destination = route.group(1).strip(), route.group(2).strip()
             if origin.casefold() in {"hier", "mir", "meinem standort", "meiner nähe", "from here", "my location"}:
                 origin = configured
+            if not origin:
+                return (
+                    "Für eine Verbindung nach " + destination +
+                    " brauche ich einen Startort. Hinterlege ihn in den Einstellungen "
+                    "unter «Wetter- und Suchstandort» oder nenne ihn in deiner Frage."
+                )
         else:
             destination_match = re.search(
                 r"\b(?:nach|bis|to|vers)\s+(.+?)(?:[?.!,;]|$)", text, re.I
@@ -252,7 +258,7 @@ class InternetTools:
                     return (
                         "Für eine Verbindung nach " + destination +
                         " brauche ich einen Startort. Hinterlege ihn in den Einstellungen "
-                        "unter «Wetter-Standort» oder nenne ihn in deiner Frage."
+                        "unter «Wetter- und Suchstandort» oder nenne ihn in deiner Frage."
                     )
 
         base = "https://transport.opendata.ch/v1/"
@@ -300,12 +306,13 @@ class InternetTools:
         )
         station = station_match.group(1).strip() if station_match else configured
         if not station or station.casefold() in {
-            "meiner nähe", "der nähe", "near me", "my area", "nearby"
+            "meiner nähe", "der nähe", "meinem standort", "hier", "mir",
+            "near me", "my area", "nearby", "my location"
         }:
             if not configured:
                 return (
                     "Für Abfahrten brauche ich einen Startort. Hinterlege ihn in den Einstellungen "
-                    "unter «Wetter-Standort» oder frage zum Beispiel «Abfahrten ab Lausanne»."
+                    "unter «Wetter- und Suchstandort» oder frage zum Beispiel «Abfahrten ab Lausanne»."
                 )
             station = configured
 
