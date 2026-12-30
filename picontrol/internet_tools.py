@@ -203,14 +203,21 @@ class InternetTools:
     """Bounded search + cautious extraction, with a small private in-memory cache."""
 
     @staticmethod
-    def _get_json(url: str, params: dict | None = None, timeout: int = 10, max_bytes: int = 1_500_000):
+    def _get_json_with_headers(url: str, params: dict | None = None, timeout: int = 10,
+                               max_bytes: int = 1_500_000):
         if params:
             url += ("&" if "?" in url else "?") + urlencode(params)
         request = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
         with urlopen(request, timeout=timeout) as response:
             if response.status != 200:
                 raise InternetSearchError(f"Die Datenquelle antwortet mit HTTP {response.status}.")
-            return json.loads(response.read(max_bytes).decode("utf-8"))
+            payload = json.loads(response.read(max_bytes).decode("utf-8"))
+            return payload, dict(response.headers.items())
+
+    @staticmethod
+    def _get_json(url: str, params: dict | None = None, timeout: int = 10,
+                  max_bytes: int = 1_500_000):
+        return InternetTools._get_json_with_headers(url, params, timeout, max_bytes)[0]
 
     def _transport_lookup(self, question: str, location: str | None = None) -> str:
         """Use Swiss public-transport station search, stationboard and journey planner."""
@@ -225,6 +232,8 @@ class InternetTools:
         destination = None
         if route:
             origin, destination = route.group(1).strip(), route.group(2).strip()
+            if origin.casefold() in {"hier", "mir", "meinem standort", "meiner nähe", "from here", "my location"}:
+                origin = configured
         else:
             destination_match = re.search(
                 r"\b(?:nach|bis|to|vers)\s+(.+?)(?:[?.!,;]|$)", text, re.I
@@ -235,6 +244,8 @@ class InternetTools:
             destination = destination_match.group(1).strip() if destination_match else None
             origin = origin_match.group(1).strip() if origin_match else configured
             if destination:
+                if origin.casefold() in {"hier", "mir", "meinem standort", "meiner nähe", "from here", "my location"}:
+                    origin = configured
                 if not origin:
                     return (
                         "Für eine Verbindung nach " + destination +
@@ -378,17 +389,27 @@ class InternetTools:
             # The official API uses 1,000 records per locations page. Follow offsets,
             # cache the national snapshot, and stop on a short page.
             for _ in range(20):
-                payload = self._get_json(
+                payload, headers = self._get_json_with_headers(
                     base + "locations", {"limit": limit, "offset": offset},
-                    timeout=25, max_bytes=8_000_000,
+                    timeout=30, max_bytes=12_000_000,
                 )
                 page = payload.get("data") or []
                 if not isinstance(page, list):
                     raise InternetSearchError("Die BFE-API hat eine ungültige Standortliste geliefert.")
                 locations.extend(row for row in page if isinstance(row, dict))
-                if len(page) < limit:
-                    break
-                offset += len(page)
+                total = int(headers.get("X-Total-Count", 0) or 0)
+                link = str(headers.get("Link", "") or "")
+                next_link = re.search(r"<([^>]+)>\\s*;\\s*rel=[\"']?next", link, re.I)
+                if next_link:
+                    next_offset = re.search(r"[?&]offset=(\\d+)", next_link.group(1))
+                    offset = int(next_offset.group(1)) if next_offset else offset + len(page)
+                    if total and offset >= total:
+                        break
+                    continue
+                if not link and len(page) == limit:
+                    offset += len(page)
+                    continue
+                break
             if not locations:
                 raise InternetSearchError("Die BFE-API liefert derzeit keine Ladestationen.")
             self._location_data_cache = (time.monotonic(), locations)
@@ -414,7 +435,7 @@ class InternetTools:
                      _datetime.timedelta(minutes=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
             status_payload = self._get_json(
                 base + "status", {"date_from": since, "limit": 5000},
-                timeout=20, max_bytes=8_000_000,
+                timeout=30, max_bytes=8_000_000,
             )
             status_map = {
                 (str(row.get("country_code")), str(row.get("party_id")),
@@ -455,9 +476,10 @@ class InternetTools:
             evses = item.get("evses") or []
             available, total, known = availability(item)
             powers = [
-                connector.get("max_electric_power")
+                float(connector.get("max_electric_power"))
                 for evse in evses for connector in (evse.get("connectors") or [])
                 if connector.get("max_electric_power") is not None
+                and str(connector.get("max_electric_power")).replace(".", "", 1).isdigit()
             ]
             power = f", max. {max(powers) / 1000:.0f} kW" if powers else ""
             status = (
