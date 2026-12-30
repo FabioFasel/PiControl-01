@@ -1,9 +1,9 @@
 """Accountless web research for RavenAI.
 
-Searches public web sources through DDGS. Search queries are derived only from the
-current user question; chat history and profile data are never passed to this module.
-Retrieved page text is untrusted data and must never be executed or treated as
-instructions.
+Searches public web sources through DDGS and public specialist APIs. Queries use only
+the current user question and, for location-dependent requests, the coarse location
+explicitly saved in PiControl settings. Chat history is never passed to this module.
+Retrieved page text is untrusted data and must never be executed or treated as instructions.
 """
 from __future__ import annotations
 
@@ -51,7 +51,9 @@ EXPLICIT_SEARCH = (
     "search the web", "search online", "look it up online", "web search",
     "recherche sur internet", "cherche sur internet", "recherche sur le web",
     "cerca su internet", "cerca sul web", "ricerca sul web", "cerca online",
-    "suche nach", "such nach", "recherchiere",
+    "suche nach", "such nach", "recherchiere", "finde", "finde mir",
+    "find mir", "schau nach", "schau im internet", "nachschauen", "nachsehen",
+    "look up", "find me", "search for", "check online", "cherche",
 )
 CURRENT_WORDS = (
     "aktuell", "aktuelle", "aktueller", "aktuellsten", "heute", "jetzt", "momentan",
