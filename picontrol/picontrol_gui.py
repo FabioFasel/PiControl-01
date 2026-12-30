@@ -321,7 +321,7 @@ def check_github_update(channel="stable", required_tag=None):
             if not tag:
                 continue
             version = tag[1:] if tag.lower().startswith("v") else tag
-            is_alpha_or_beta = bool(re.search(r"-(alpha|beta)(?:[.-][0-9]+)?$", version, re.IGNORECASE))
+            is_alpha_or_beta = is_test_release(version)
             if not release_matches_channel(version, is_prerelease, channel):
                 continue
             candidates.append((parse_version(version), version, tag, release.get("html_url", "")))
