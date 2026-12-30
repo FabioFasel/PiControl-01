@@ -344,6 +344,20 @@ _TRANSLATIONS["it"].update({
     "Update installiert. PiControl startet neu …":"Aggiornamento installato. Riavvio di PiControl…",
 })
 
+
+_TRANSLATIONS["en"].update({
+    "Wetter- und Suchstandort":"Weather and search location",
+    "Wird auch für ÖV- und Ladesäulen-Suchen verwendet. Ausland: „Paris, FR“.":"Also used as the default location for public transport and charging-station searches. For another country: “Paris, FR”.",
+})
+_TRANSLATIONS["fr"].update({
+    "Wetter- und Suchstandort":"Lieu météo et de recherche",
+    "Wird auch für ÖV- und Ladesäulen-Suchen verwendet. Ausland: „Paris, FR“.":"Également utilisé par défaut pour les recherches de transports publics et de bornes de recharge. Pour l’étranger : « Paris, FR ».",
+})
+_TRANSLATIONS["it"].update({
+    "Wetter- und Suchstandort":"Località meteo e di ricerca",
+    "Wird auch für ÖV- und Ladesäulen-Suchen verwendet. Ausland: „Paris, FR“.":"Usata anche come località predefinita per cercare trasporti pubblici e stazioni di ricarica. Per l’estero: «Paris, FR».",
+})
+
 def translate(text, language="en"):
     value = str(text)
     lang = language if language in LANGUAGES else "en"
