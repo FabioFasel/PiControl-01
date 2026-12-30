@@ -64,11 +64,22 @@ CURRENT_WORDS = (
     "oggi", "attuale", "attuali", "ultime", "ultimi", "notizie", "in questo momento",
 )
 NEWS_WORDS = ("nachrichten", "news", "schlagzeilen", "meldungen", "breaking news")
-TRANSIT_WORDS = ("fahrplan", "zugverbindung", "zugverbindungen", "zug", "bus", "abfahrt", "ankunft", "gleisänderung", "zugausfall", "verspätung", "verspaetung", "public transport", "train times", "departure", "horaire", "retard", "treno", "orario")
+TRANSIT_WORDS = (
+    "fahrplan", "fahrpläne", "fahrplaene", "öV", "oev", "öffentlicher verkehr",
+    "öffentliche verkehrsmittel", "zugverbindung", "zugverbindungen", "zug", "bus",
+    "tram", "bahn", "sbb", "abfahrt", "ankunft", "gleisänderung", "zugausfall",
+    "verspätung", "verspaetung", "public transport", "train times", "departure",
+    "horaire", "retard", "treno", "orario",
+)
 AIR_WORDS = ("luftqualität", "luftqualitaet", "luftverschmutzung", "feinstaub", "ozon", "pollen", "pollenflug", "air quality", "particulate matter", "qualité de l'air", "qualita dell'aria")
 ENERGY_WORDS = ("strompreis", "strompreise", "stromverbrauch", "stromproduktion", "energieproduktion", "strommix", "solarenergie", "wasserkraft", "energieversorgung", "electricity price", "power generation", "prix électricité", "energia elettrica")
 HAZARD_WORDS = ("lawine", "lawinengefahr", "lawinenwarnung", "hochwasser", "überschwemmung", "ueberschwemmung", "waldbrandgefahr", "naturgefahr", "unwetterwarnung", "avalanche", "flood warning", "valanga", "alluvione")
-EV_WORDS = ("ladestation", "ladestationen", "ladesäule", "ladesaeule", "elektroauto laden", "e-auto laden", "elektromobilität", "ladepunkt", "charging station", "ev charger", "borne de recharge", "colonnina")
+EV_WORDS = (
+    "ladestation", "ladestationen", "ladesäule", "ladesaeule", "stromtankstelle",
+    "e-tankstelle", "e tankstelle", "ich tanke strom", "energieschweiz",
+    "elektroauto laden", "e-auto laden", "elektromobilität", "ladepunkt",
+    "charging station", "ev charger", "borne de recharge", "colonnina",
+)
 SPECIALIST_KINDS = {"stocks", "traffic", "transit", "air", "energy", "hazards", "emobility", "news"}
 
 _EMAIL_RE = re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.I)
