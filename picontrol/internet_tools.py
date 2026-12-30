@@ -18,6 +18,7 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 from html.parser import HTMLParser
 from urllib.parse import urlencode, urljoin, urlsplit
 from urllib.request import Request, urlopen
@@ -210,106 +211,209 @@ class InternetTools:
                 raise InternetSearchError(f"Die Datenquelle antwortet mit HTTP {response.status}.")
             return json.loads(response.read(max_bytes).decode("utf-8"))
 
-    def _transport_lookup(self, question: str) -> str | None:
-        """Use the public Swiss timetable API directly; no key or account is required."""
-        text = question.strip()
-        match = re.search(
-            r"\b(?:von|ab|from|de|da)\s+(.+?)\s+(?:nach|bis|to|à|a)\s+(.+?)(?:[?.!,]|\s+(?:fahren|reise|reisen|kommen|ankommen|depart|arrive)\b|$)",
+    def _transport_lookup(self, question: str, location: str | None = None) -> str:
+        """Use Swiss public-transport station search, stationboard and journey planner."""
+        text = str(question or "").strip()
+        configured = str(location or self.location or "").strip()
+        configured = configured.split(",")[0].strip()
+
+        route = re.search(
+            r"\b(?:von|ab|from|de|da)\s+(.+?)\s+(?:nach|bis|to|zu|vers)\s+(.+?)(?:[?.!,;]|$)",
             text, re.I,
         )
+        destination = None
+        if route:
+            origin, destination = route.group(1).strip(), route.group(2).strip()
+        else:
+            destination_match = re.search(
+                r"\b(?:nach|bis|to|vers)\s+(.+?)(?:[?.!,;]|$)", text, re.I
+            )
+            origin_match = re.search(
+                r"\b(?:von|ab|from|de|da)\s+(.+?)(?:[?.!,;]|$)", text, re.I
+            )
+            destination = destination_match.group(1).strip() if destination_match else None
+            origin = origin_match.group(1).strip() if origin_match else configured
+            if destination:
+                if not origin:
+                    return (
+                        "Für eine Verbindung nach " + destination +
+                        " brauche ich einen Startort. Hinterlege ihn in den Einstellungen "
+                        "unter «Wetter-Standort» oder nenne ihn in deiner Frage."
+                    )
+
         base = "https://transport.opendata.ch/v1/"
-        if match:
-            origin, destination = match.group(1).strip(), match.group(2).strip()
+        if destination:
             data = self._get_json(base + "connections", {
                 "from": origin, "to": destination, "limit": 5,
-            })
+            }, timeout=20)
             connections = data.get("connections", [])
             if not connections:
                 return (
-                    "Quelle: Transport API / opentransportdata.swiss (https://transport.opendata.ch/docs.html). "
+                    "Quelle: Schweizer Transport API (https://transport.opendata.ch/docs.html). "
                     f"Keine Verbindung von {origin} nach {destination} gefunden. "
                     f"Abrufzeit: {_local_timestamp()}."
                 )
             lines = [
-                "Quelle: Transport API / opentransportdata.swiss (https://transport.opendata.ch/docs.html).",
+                "Quelle: Schweizer Transport API / opentransportdata.swiss "
+                "(https://transport.opendata.ch/docs.html).",
                 f"Verbindungen {origin} → {destination}; Abrufzeit: {_local_timestamp()}.",
             ]
             for item in connections[:5]:
                 start, end = item.get("from", {}), item.get("to", {})
-                journey = item.get("sections", [{}])[0].get("journey") or {}
+                sections = item.get("sections") or []
+                journey = next(
+                    (section.get("journey") for section in sections
+                     if isinstance(section, dict) and section.get("journey")),
+                    {},
+                ) or {}
                 product = journey.get("name") or journey.get("category") or "ÖV"
                 departure = start.get("departure") or "unbekannt"
                 arrival = end.get("arrival") or "unbekannt"
                 platform = start.get("platform")
-                delay = start.get("prognosis", {}).get("departure")
+                prognosis = start.get("prognosis") or {}
+                delay = prognosis.get("departure")
                 details = f"{product}: Abfahrt {departure}, Ankunft {arrival}"
                 if platform:
                     details += f", Gleis {platform}"
                 if delay:
                     details += f", Prognose {delay}"
                 lines.append(details)
-            lines.append("Die Fahrplandaten können sich kurzfristig ändern.")
+            lines.append("Die Fahrplandaten und Prognosen können sich kurzfristig ändern.")
             return "\n".join(lines)
 
-        station = re.search(r"\b(?:ab|in|at|from)\s+([A-ZÄÖÜ][\wäöüÄÖÜ' -]{1,45}?)(?:[?.!,]|$)", text)
-        if station and any(word in text.casefold() for word in ("abfahrt", "abfahrten", "zug", "bus", "gleis", "departure")):
-            name = station.group(1).strip()
-            data = self._get_json(base + "stationboard", {"station": name, "limit": 5})
-            rows = data.get("stationboard", [])
-            lines = [
-                f"Quelle: Transport API / opentransportdata.swiss (https://transport.opendata.ch/docs.html).",
-                f"Abfahrten ab {name}; Abrufzeit: {_local_timestamp()}.",
-            ]
-            for item in rows[:5]:
-                stop = item.get("stop", {})
-                journey = item.get("name") or item.get("number") or "ÖV"
-                destination = item.get("to") or "Ziel nicht angegeben"
-                departure = stop.get("departure") or "unbekannt"
-                platform = stop.get("platform")
-                lines.append(f"{journey} nach {destination}: {departure}" + (f", Gleis {platform}" if platform else ""))
-            if rows:
-                return "\n".join(lines)
-        return None
+        station_match = re.search(
+            r"\b(?:ab|in|bei|at|from)\s+(.+?)(?:[?.!,;]|$)", text, re.I
+        )
+        station = station_match.group(1).strip() if station_match else configured
+        if not station or station.casefold() in {
+            "meiner nähe", "der nähe", "near me", "my area", "nearby"
+        }:
+            if not configured:
+                return (
+                    "Für Abfahrten brauche ich einen Startort. Hinterlege ihn in den Einstellungen "
+                    "unter «Wetter-Standort» oder frage zum Beispiel «Abfahrten ab Lausanne»."
+                )
+            station = configured
 
-    def _charging_stations(self, question: str) -> str | None:
-        """Query the Swiss Federal Office of Energy's public charging-station API."""
+        # Resolve a town or address to a real public-transport stop before requesting departures.
+        locations = self._get_json(
+            base + "locations", {"query": station, "type": "station", "limit": 5}, timeout=15
+        )
+        stations = locations.get("stations") or []
+        chosen = next((row for row in stations if isinstance(row, dict) and row.get("id")), None)
+        station_id = chosen.get("id") if chosen else station
+        station_name = (chosen.get("name") if chosen else None) or station
+        data = self._get_json(
+            base + "stationboard", {"station": station_id, "limit": 8}, timeout=20
+        )
+        rows = data.get("stationboard") or []
+        if not rows:
+            return (
+                "Quelle: Schweizer Transport API (https://transport.opendata.ch/docs.html). "
+                f"Für {station_name} sind derzeit keine Abfahrten verfügbar. "
+                f"Abrufzeit: {_local_timestamp()}."
+            )
+        lines = [
+            "Quelle: Schweizer Transport API / opentransportdata.swiss "
+            "(https://transport.opendata.ch/docs.html).",
+            f"Nächste Abfahrten ab {station_name}; Abrufzeit: {_local_timestamp()}.",
+        ]
+        for item in rows[:8]:
+            stop = item.get("stop") or {}
+            journey = item.get("name") or item.get("number") or "ÖV"
+            destination_name = item.get("to") or "Ziel nicht angegeben"
+            departure = stop.get("departure") or "unbekannt"
+            prognosis = stop.get("prognosis") or {}
+            platform = stop.get("platform") or prognosis.get("platform")
+            delay = prognosis.get("departure")
+            details = f"{journey} nach {destination_name}: {departure}"
+            if platform:
+                details += f", Gleis {platform}"
+            if delay:
+                details += f", Prognose {delay}"
+            lines.append(details)
+        lines.append("Die Fahrplandaten und Prognosen können sich kurzfristig ändern.")
+        return "\n".join(lines)
+
+    def _charging_stations(self, question: str, location: str | None = None) -> str:
+        """Query the public SFOE ich-tanke-strom API; no account or API key is required."""
         match = re.search(
-            r"\b(?:in|bei|near|à|a)\s+([A-ZÄÖÜ][\wäöüÄÖÜ' -]{1,45}?)(?:[?.!,]|$)",
+            r"\b(?:rund\s+um|in\s+der\s+umgebung\s+von|in|bei|near|around|um|nahe|à|a)\s+"
+            r"(.+?)(?=[?.!,;]|$|\s+(?:bitte|zeigen|finden|suchen|danke)\b)",
             question, re.I,
         )
-        if not match:
-            return None
-        city = re.sub(r"\s+(?:bitte|zeigen|finden|suchen|danke)\b.*$", "", match.group(1).strip(), flags=re.I)
-        if city.casefold() in {"meiner nähe", "der nähe", "near me", "my area"}:
-            return None
-        cache_key = ("ev-chargers", city.casefold())
+        city = match.group(1).strip() if match else ""
+        if city.casefold() in {
+            "meiner nähe", "der nähe", "meiner umgebung", "near me", "my area", "nearby"
+        }:
+            city = ""
+        if not city:
+            city = str(location or self.location or "").strip()
+        city = city.split(",")[0].strip()
+        if not city:
+            return (
+                "Für die Suche nach Ladestationen brauche ich einen Ort. "
+                "Hinterlege ihn in den Einstellungen unter «Wetter-Standort» "
+                "oder nenne eine Stadt in deiner Frage."
+            )
+
+        def normalise(value):
+            value = unicodedata.normalize("NFKD", str(value or "").casefold())
+            return "".join(char for char in value if not unicodedata.combining(char)).strip()
+
+        cache_key = ("ev-chargers", normalise(city))
         cached = self._cache.get(cache_key)
         if cached and time.monotonic() - cached[0] < 300:
             return cached[1]
+
         base = "https://api.emobility-prod.prometheon.bfe.admin.ch/ocpi/"
-        locations = []
-        for offset in range(0, 10_000, 1000):
-            payload = self._get_json(
-                base + "locations", {"limit": 1000, "offset": offset},
-                timeout=15, max_bytes=8_000_000,
-            )
-            page = payload.get("data", [])
-            locations.extend(page)
-            if len(page) < 1000:
-                break
+        now = time.monotonic()
+        if now - self._location_data_cache[0] < 900 and self._location_data_cache[1]:
+            locations = self._location_data_cache[1]
+        else:
+            locations = []
+            limit = 1000
+            offset = 0
+            # The official API uses 1,000 records per locations page. Follow offsets,
+            # cache the national snapshot, and stop on a short page.
+            for _ in range(20):
+                payload = self._get_json(
+                    base + "locations", {"limit": limit, "offset": offset},
+                    timeout=25, max_bytes=8_000_000,
+                )
+                page = payload.get("data") or []
+                if not isinstance(page, list):
+                    raise InternetSearchError("Die BFE-API hat eine ungültige Standortliste geliefert.")
+                locations.extend(row for row in page if isinstance(row, dict))
+                if len(page) < limit:
+                    break
+                offset += len(page)
+            if not locations:
+                raise InternetSearchError("Die BFE-API liefert derzeit keine Ladestationen.")
+            self._location_data_cache = (time.monotonic(), locations)
+
+        city_key = normalise(city)
         matches = [
             item for item in locations
-            if isinstance(item, dict) and item.get("publish", True)
-            and str(item.get("city", "")).casefold() == city.casefold()
+            if item.get("publish", True)
+            and normalise(item.get("city", "")) == city_key
         ]
         if not matches:
-            return None
+            result = (
+                "Quelle: Bundesamt für Energie, ich-tanke-strom.ch "
+                "(https://www.bfe.admin.ch/en/recharge-my-car-api). "
+                f"Die öffentliche Datenbank enthält derzeit keine passende veröffentlichte Station "
+                f"für «{city}». Abrufzeit: {_local_timestamp()}."
+            )
+            self._cache[cache_key] = (time.monotonic(), result)
+            return result
+
         try:
             since = (_datetime.datetime.now(_datetime.timezone.utc) -
                      _datetime.timedelta(minutes=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
             status_payload = self._get_json(
                 base + "status", {"date_from": since, "limit": 5000},
-                timeout=12, max_bytes=8_000_000,
+                timeout=20, max_bytes=8_000_000,
             )
             status_map = {
                 (str(row.get("country_code")), str(row.get("party_id")),
@@ -324,18 +428,27 @@ class InternetTools:
                     if key in status_map and status_map[key][0]:
                         evse["status"], evse["last_updated"] = status_map[key]
         except Exception:
+            # Locations also carry a current status snapshot; keep it if the delta feed fails.
             pass
+
         def availability(item):
             evses = item.get("evses") or []
             statuses = [str(evse.get("status", "")).upper() for evse in evses]
             available = sum(1 for status in statuses if status == "AVAILABLE")
-            known = sum(1 for status in statuses if status in {"AVAILABLE", "CHARGING", "OUTOFORDER", "BLOCKED", "REMOVED", "UNKNOWN"})
+            known = sum(1 for status in statuses if status in {
+                "AVAILABLE", "CHARGING", "OUTOFORDER", "BLOCKED", "REMOVED"
+            })
             return available, len(evses), known
-        matches.sort(key=lambda item: (availability(item)[0], availability(item)[1]), reverse=True)
+
+        matches.sort(
+            key=lambda item: (availability(item)[0], availability(item)[1]),
+            reverse=True,
+        )
         lines = [
-            f"Quelle: Bundesamt für Energie, Recharge my car / ich-tanke-strom.ch ({city}).",
-            "API-Dokumentation: https://www.bfe.admin.ch/en/recharge-my-car-api",
-            f"Abrufzeit: {_local_timestamp()}. Höchstens fünf Standorte angezeigt.",
+            "Quelle: Bundesamt für Energie, ich-tanke-strom.ch "
+            "(https://www.bfe.admin.ch/en/recharge-my-car-api).",
+            f"Suchstandort: {city}. Abrufzeit: {_local_timestamp()}. "
+            "Höchstens fünf Standorte angezeigt.",
         ]
         for item in matches[:5]:
             evses = item.get("evses") or []
@@ -346,20 +459,22 @@ class InternetTools:
                 if connector.get("max_electric_power") is not None
             ]
             power = f", max. {max(powers) / 1000:.0f} kW" if powers else ""
-            status = (f"{available} von {known} gemeldeten Ladepunkten verfügbar (insgesamt {total})"
-                      if known else "Status/Verfügbarkeit nicht gemeldet")
+            status = (
+                f"{available} von {known} Ladepunkten verfügbar (insgesamt {total})"
+                if known else "Status/Verfügbarkeit nicht gemeldet"
+            )
             updated = item.get("last_updated") or "Zeitpunkt nicht angegeben"
             lines.append(
-                f"{item.get('name') or 'Ladestation'}, {item.get('address') or ''}, {item.get('city') or city}: "
-                f"{status}{power}. Letzte Standortänderung: {updated}."
+                f"{item.get('name') or 'Ladestation'}, {item.get('address') or ''}, "
+                f"{item.get('city') or city}: {status}{power}. Letzte Standortänderung: {updated}."
             )
         lines.append("Die Verfügbarkeit kann sich kurzfristig ändern; prüfe den Status vor der Anfahrt.")
         result = "\n".join(lines)
         self._cache[cache_key] = (time.monotonic(), result)
         return result
 
-    def _pollen_measurements(self, question: str) -> str | None:
-        """Read MeteoSwiss hourly pollen observations for a named Swiss station."""
+    def _pollen_measurements(self, question: str, location: str | None = None) -> str:
+        """Read MeteoSwiss hourly pollen observations for the requested or configured station."""
         stations = {
             "lausanne": ("pls", "Lausanne"), "genf": ("gen", "Genf"),
             "geneva": ("gen", "Genf"), "genève": ("gen", "Genf"),
@@ -371,19 +486,25 @@ class InternetTools:
             "neuchâtel": ("neu", "Neuenburg"), "davos": ("dav", "Davos"),
             "visp": ("vis", "Visp"),
         }
-        lowered = question.casefold()
+        lowered = str(question or "").casefold()
         station = next((value for name, value in stations.items() if re.search(
             r"(?<![a-zäöü])" + re.escape(name) + r"(?![a-zäöü])", lowered
         )), None)
         if not station:
-            return None
+            configured = str(location or self.location or "").split(",")[0].strip().casefold()
+            station = next((value for name, value in stations.items() if name == configured), None)
+        if not station:
+            return (
+                "Für genaue Pollenmesswerte brauche ich eine unterstützte Messstations-Stadt. "
+                "Nenne zum Beispiel Lausanne, Genf, Bern, Zürich oder Basel."
+            )
         code, city = station
         url = (
             "https://data.geo.admin.ch/ch.meteoschweiz.ogd-pollen/"
             f"{code}/ogd-pollen_{code}_h_now.csv"
         )
         request = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "text/csv"})
-        with urlopen(request, timeout=10) as response:
+        with urlopen(request, timeout=15) as response:
             raw = response.read(700_000)
         decoded = raw.decode("latin-1", errors="replace")
         delimiter = ";" if decoded[:4096].count(";") >= decoded[:4096].count(",") else ","
@@ -405,7 +526,7 @@ class InternetTools:
             "(https://opendatadocs.meteoswiss.ch/a-data-groundbased/a7-pollen-stations). "
             f"Messzeit laut Datensatz: {date_value}. Abrufzeit: {_local_timestamp()}. "
             "Stündliche gemessene Pollenkonzentrationen: " + "; ".join(values[:12]) +
-            ". Einheit und Pollentyp richten sich nach den Spaltenmetadaten von MeteoSwiss."
+            ". Die Messwerte beziehen sich auf diese Messstation und sind keine persönliche Allergieprognose."
         )
 
     def _stock_quote(self, question: str) -> str | None:
@@ -456,10 +577,12 @@ class InternetTools:
             "Die Quelle garantiert keine Echtzeitnotierung."
         )
 
-    def __init__(self, language: str = "de"):
+    def __init__(self, language: str = "de", location: str = ""):
         self.language = language if language in {"de", "en", "fr", "it"} else "de"
+        self.location = str(location or "").strip()
         self._cache = {}
         self._cache_lock = threading.Lock()
+        self._location_data_cache = (0.0, [])
 
     def _ddgs_class(self):
         try:
@@ -526,7 +649,7 @@ class InternetTools:
         }
         return messages[self.language][key]
 
-    def _query_for(self, question: str, kind: str) -> str:
+    def _query_for(self, question: str, kind: str, location: str | None = None) -> str:
         query = sanitize_search_query(question)
         if not query:
             raise InternetSearchError(self._message("ask"))
@@ -537,7 +660,13 @@ class InternetTools:
             "it": {"stocks":"quotazione azione Svizzera SIX","traffic":"traffico stradale Svizzera TCS","transit":"Svizzera orari trasporto pubblico ritardi transport.opendata.ch","air":"Svizzera qualità aria pollini UFAM MeteoSvizzera","energy":"Svizzera prezzi elettricità produzione energia","hazards":"Svizzera allerte pericoli naturali valanghe alluvioni","emobility":"Svizzera colonnine ricarica auto elettrica","news":"Svizzera notizie"},
         }
         if kind in SPECIALIST_KINDS:
-            return f"{query} {suffixes[self.language][kind]}"
+            context = f" Standort/Region: {str(location or self.location).strip()}." if (
+                location or self.location
+            ) and kind in {"traffic", "transit", "air", "emobility"} else ""
+            return f"{query} {suffixes[self.language][kind]}{context}"
+        if re.search(r"\b(?:in meiner nähe|in der nähe|near me|nearby|my area)\b", question, re.I):
+            place = str(location or self.location).strip()
+            return f"{query} {place}".strip()
         return query
 
     def _search(self, query: str, news: bool = False):
@@ -620,15 +749,17 @@ class InternetTools:
             return readable[:MAX_PAGE_CHARS]
         return ""
 
-    def research(self, question: str, kind: str = "web") -> str:
+    def research(self, question: str, kind: str = "web", location: str | None = None) -> str:
         """Return bounded source material and retrieval metadata for Raven's local model."""
         if kind not in {"web"} | SPECIALIST_KINDS:
             raise ValueError("Unsupported research category")
-        query = self._query_for(question, kind)
+        if location is not None:
+            self.location = str(location or "").strip()
+        query = self._query_for(question, kind, self.location)
         # Structured public sources are more reliable than scraping for timetable and quotes.
         if kind == "transit":
             try:
-                direct = self._transport_lookup(question)
+                direct = self._transport_lookup(question, self.location)
                 if direct:
                     return (
                         "Öffentlicher Verkehr. Abrufzeit: " + _local_timestamp() +
@@ -641,7 +772,7 @@ class InternetTools:
                 ) from exc
         if kind == "emobility":
             try:
-                direct = self._charging_stations(question)
+                direct = self._charging_stations(question, self.location)
                 if direct:
                     return (
                         "Elektromobilität. Abrufzeit: " + _local_timestamp() +
@@ -654,7 +785,7 @@ class InternetTools:
                 ) from exc
         if kind == "air" and any(word in question.casefold() for word in ("pollen", "pollenflug", "pollenbelastung")):
             try:
-                direct = self._pollen_measurements(question)
+                direct = self._pollen_measurements(question, self.location)
                 if direct:
                     return (
                         "Luftqualität und Pollen. Abrufzeit: " + _local_timestamp() +
