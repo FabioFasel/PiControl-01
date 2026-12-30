@@ -58,8 +58,8 @@ class DirectSourceTests(unittest.TestCase):
     def test_pollen_reads_meteoswiss_hourly_csv_for_configured_location(self):
         tools = InternetTools("de", location="Lausanne")
         payload = (
-            "time;alder;birch;grass\\n"
-            "2026-12-30T12:00:00+01:00;1;2;3\\n"
+            "time;alder;birch;grass\n"
+            "2026-12-30T12:00:00+01:00;1;2;3\n"
         ).encode("latin-1")
         with patch("internet_tools.urlopen", return_value=BytesIO(payload)):
             result = tools._pollen_measurements("Wie ist die Pollenbelastung?")
