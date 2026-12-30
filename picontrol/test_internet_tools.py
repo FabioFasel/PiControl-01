@@ -28,6 +28,15 @@ class QueryRoutingTests(unittest.TestCase):
         self.assertEqual(detect_query_type("Finde Informationen über neue Raspberry Pi Projekte"), "web")
         self.assertEqual(detect_query_type("Kannst du kurz etwas für mich nachschauen?"), "web")
 
+    def test_swiss_public_transport_terms_are_detected(self):
+        self.assertEqual(detect_query_type("Wie sind die ÖV-Verbindungen nach Bern?"), "transit")
+        self.assertEqual(detect_query_type("Kannst du die Fahrpläne prüfen?"), "transit")
+        self.assertEqual(detect_query_type("Wie komme ich mit der SBB nach Genf?"), "transit")
+
+    def test_swiss_charging_station_terms_are_detected(self):
+        self.assertEqual(detect_query_type("Finde eine Stromtankstelle in Lausanne"), "emobility")
+        self.assertEqual(detect_query_type("Suche bei EnergieSchweiz nach Ladepunkten"), "emobility")
+
     def test_current_news_question(self):
         self.assertEqual(detect_query_type("Was sind heute die wichtigsten Nachrichten?"), "news")
 
