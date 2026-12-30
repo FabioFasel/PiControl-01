@@ -104,7 +104,7 @@ jobs:
               echo "- No commits since the previous release."
             else
               for MESSAGE in "${COMMITS[@]}"; do
-                [[ -n "$MESSAGE" ]] && printf -- '- %s\\n' "$MESSAGE"
+                [[ -n "$MESSAGE" ]] && printf -- '- %s\n' "$MESSAGE"
               done
             fi
             if [[ -n "$PREVIOUS_TAG" ]]; then
