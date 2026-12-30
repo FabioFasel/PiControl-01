@@ -77,6 +77,19 @@ class DirectSourceTests(unittest.TestCase):
         result = tools._search("a current test query")
         self.assertEqual(result[0]["title"], "Test result")
 
+    def test_general_search_uses_rss_if_ddgs_client_initialization_fails(self):
+        class BrokenDDGS:
+            def __init__(self, timeout=8):
+                raise RuntimeError("DDGS client initialization failed")
+        tools = InternetTools("de")
+        tools._ddgs_class = lambda: BrokenDDGS
+        tools._rss_search = lambda query, news=False: [{
+            "title": "RSS fallback", "href": "https://example.com/rss",
+            "body": "A search result", "date": "",
+        }]
+        result = tools._search("an online question")
+        self.assertEqual(result[0]["title"], "RSS fallback")
+
     def test_public_transport_api_route_is_formatted(self):
         tools = InternetTools("de")
         tools._get_json = lambda url, params=None, timeout=10: {
