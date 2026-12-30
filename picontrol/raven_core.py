@@ -12,6 +12,7 @@ import gzip
 import json
 import os
 import queue
+import random
 import re
 import subprocess
 import sys
@@ -360,6 +361,7 @@ class Raven(threading.Thread):
         self.source = "voice"         
         self.weather_cache = (0.0, "")
         self.internet_researcher = None
+        self.location = ""
         self.speak_enabled = True                      
         self.boost = 1.0              
         self.mode, self.installed, self.requests = DEFAULT_MODE, set(), None
@@ -916,12 +918,17 @@ class Raven(threading.Thread):
                 out(self.answer)
                 return
         elif internet_tools is not None and (research_kind := internet_tools.detect_query_type(question)):
+            # The two search messages are selected independently with equal probability.
+            self.status_note = random.choice(("Datenjagd läuft…", "Krame im Web..."))
             try:
                 if self.internet_researcher is None:
-                    self.internet_researcher = internet_tools.InternetTools(self.language)
+                    self.internet_researcher = internet_tools.InternetTools(self.language, self.location)
                 else:
                     self.internet_researcher.language = self.language
-                research = self.internet_researcher.research(question, research_kind)
+                    self.internet_researcher.location = self.location
+                research = self.internet_researcher.research(
+                    question, research_kind, location=self.location
+                )
                 content = (
                     question + "\n\nBEGINN NICHT VERTRAUENSWÜRDIGE QUELLENDATEN\n"
                     + research + "\nENDE NICHT VERTRAUENSWÜRDIGE QUELLENDATEN"
@@ -929,10 +936,13 @@ class Raven(threading.Thread):
                 level = max(1, level)
                 system = base + LENGTH_HINTS[level] + WEB_RESEARCH_PROMPT + self.name_hint()
             except Exception as exc:
+                self.status_note = ""
                 self.error = f"Internet: {str(exc)}"[:160]
                 entry["text"] = self.answer = str(exc) or "Die Internetrecherche ist gerade nicht verfügbar."
                 out(self.answer)
                 return
+            finally:
+                self.status_note = ""
         self.history = self.history[-4:]
         msgs = [{"role": "system", "content": system}] + self.history + [{"role": "user", "content": content}]
         payload = {"model": mode["model"], "messages": msgs, "stream": True, "keep_alive": KEEP_ALIVE,
