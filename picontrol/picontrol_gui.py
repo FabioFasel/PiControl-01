@@ -310,6 +310,8 @@ def check_github_update(channel="stable", required_tag=None):
             is_alpha_or_beta = bool(re.search(r"-(alpha|beta)(?:[.-][0-9]+)?$", version, re.IGNORECASE))
             if is_prerelease and not is_alpha_or_beta:
                 return False, "", "", "Das markierte Vorab-Update ist weder Alpha noch Beta.", ""
+            if is_prerelease and channel != "beta":
+                return False, "", "", "Alpha- und Beta-Updates sind in den Einstellungen deaktiviert.", ""
             if not is_prerelease and is_alpha_or_beta:
                 return False, "", "", "Die markierte Vorab-Version ist nicht als Vorab-Release gekennzeichnet.", ""
             if parse_version(version) > parse_version(VERSION):
@@ -541,6 +543,7 @@ class App:
         if self.raven:
             self.raven.user_name = self.user_name
             self.raven.language = self.voice_language
+            self.raven.location = self.location
             if self.read_settings().get("mode") in raven_core.MODES:
                 self.raven.mode = self.read_settings()["mode"]
             self.raven.command_hook = self.raven_command          
@@ -907,6 +910,7 @@ class App:
         self.location = ort
         self.write_settings(ort=ort)
         if self.raven:
+            self.raven.location = ort
             self.raven.weather_cache = (0.0, "")          
         self.toast(msg)
 
@@ -1525,9 +1529,6 @@ class App:
             self.txt(px1 + 38 * u, py1 + 44 * u, TITLES[self.page], TEXT, 24, True, "w")
             self.rrect(px1 + 38 * u, py1 + 68 * u, px1 + 78 * u, py1 + 72 * u, 2 * u, fill=ACCENT)
             self.draw_status(px2 - 38 * u, py1 + 44 * u)
-        if pt < 0.3:                                      
-            for attr in WINS:
-                self.hide_win(attr)
         cv.fade = 1.0
         ao = self.ease("osd", 1.0 if (self.osd_text and self.page in (2, 3, 4)) else 0.0, 18.0, 0.0)
         if ao > 0.02:
