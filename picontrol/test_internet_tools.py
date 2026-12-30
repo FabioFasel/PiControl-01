@@ -162,6 +162,9 @@ class DirectSourceTests(unittest.TestCase):
                 }],
             }]}
         tools._get_json = fake_get_json
+        tools._get_json_with_headers = lambda url, params=None, timeout=10, max_bytes=1_500_000: (
+            fake_get_json(url, params, timeout, max_bytes), {}
+        )
         result = tools._charging_stations("Finde freie Ladestationen in meiner Nähe.")
         self.assertIn("Suchstandort: Lausanne", result)
         self.assertIn("Ladestation Zentrum", result)
@@ -197,6 +200,9 @@ class DirectSourceTests(unittest.TestCase):
                 }],
             }
         tools._get_json = fake_get_json
+        tools._get_json_with_headers = lambda url, params=None, timeout=10, max_bytes=1_500_000: (
+            fake_get_json(url, params, timeout, max_bytes), {}
+        )
         result = tools._charging_stations("Finde Ladestationen in Lausanne.")
         self.assertIn("Ladestation Bahnhof", result)
         self.assertIn("1 von 1", result)
