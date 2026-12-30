@@ -63,6 +63,48 @@ class DirectSourceTests(unittest.TestCase):
         self.assertIn("IC 1", result)
         self.assertIn("Gleis 4", result)
 
+    def test_public_transport_uses_saved_location_as_origin(self):
+        tools = InternetTools("de", location="Lausanne")
+        seen = []
+        def fake_get_json(url, params=None, timeout=10, max_bytes=1_500_000):
+            seen.append((url, params))
+            return {"connections": [{
+                "from": {"departure": "2026-12-30T12:00:00+01:00"},
+                "to": {"arrival": "2026-12-30T13:00:00+01:00"},
+                "sections": [{"journey": {"name": "IC 1"}}],
+            }]}
+        tools._get_json = fake_get_json
+        result = tools._transport_lookup("Wann fährt der nächste Zug nach Bern?")
+        self.assertIn("Lausanne", result)
+        self.assertIn("Bern", result)
+        self.assertEqual(seen[0][1]["from"], "Lausanne")
+        self.assertEqual(seen[0][1]["to"], "Bern")
+
+    def test_public_transport_uses_stationboard_for_saved_location(self):
+        tools = InternetTools("de", location="Lausanne")
+        seen = []
+        def fake_get_json(url, params=None, timeout=10, max_bytes=1_500_000):
+            seen.append((url, params))
+            if url.endswith("/locations"):
+                return {"stations": [{"id": "8501120", "name": "Lausanne"}]}
+            if url.endswith("/stationboard"):
+                return {"stationboard": [{
+                    "name": "IR 90", "to": "Brig",
+                    "stop": {"departure": "2026-12-30T12:04:00+01:00", "platform": "2"},
+                }]}
+            return {}
+        tools._get_json = fake_get_json
+        result = tools._transport_lookup("Wann fährt der nächste Zug?")
+        self.assertIn("IR 90", result)
+        self.assertIn("Lausanne", result)
+        self.assertTrue(any(url.endswith("/stationboard") for url, _ in seen))
+        self.assertEqual(seen[-1][1]["station"], "8501120")
+
+    def test_public_transport_requests_location_if_not_configured(self):
+        result = InternetTools("de")._transport_lookup("Wann fährt der nächste Zug?")
+        self.assertIn("Startort", result)
+        self.assertIn("Einstellungen", result)
+
     def test_public_stock_quote_uses_symbol_and_timestamp(self):
         tools = InternetTools("de")
         tools._get_json = lambda url, params=None, timeout=10: {
@@ -75,6 +117,30 @@ class DirectSourceTests(unittest.TestCase):
         self.assertIn("NESN.SW", result)
         self.assertIn("80.0 CHF", result)
         self.assertIn("Abrufzeit", result)
+
+    def test_charging_lookup_uses_configured_location_for_nearby_request(self):
+        tools = InternetTools("de", location="Lausanne")
+        def fake_get_json(url, params=None, timeout=10, max_bytes=1_500_000):
+            if url.endswith("/status"):
+                return {"data": []}
+            return {"data": [{
+                "country_code": "CH", "party_id": "ABC", "id": "LOC-2",
+                "publish": True, "name": "Ladestation Zentrum",
+                "address": "Place Centrale 1", "city": "Lausanne",
+                "evses": [{
+                    "uid": "EVSE-2", "status": "AVAILABLE",
+                    "connectors": [{"max_electric_power": 22000}],
+                }],
+            }]}
+        tools._get_json = fake_get_json
+        result = tools._charging_stations("Finde freie Ladestationen in meiner Nähe.")
+        self.assertIn("Suchstandort: Lausanne", result)
+        self.assertIn("Ladestation Zentrum", result)
+
+    def test_charging_lookup_asks_for_location_if_missing(self):
+        result = InternetTools("de")._charging_stations("Finde eine Ladestation in meiner Nähe.")
+        self.assertIn("brauche ich einen Ort", result)
+        self.assertIn("Einstellungen", result)
 
     def test_unknown_stock_returns_none_for_web_fallback(self):
         self.assertIsNone(InternetTools("de")._stock_quote("Wie steht eine unbekannte Aktie?"))
