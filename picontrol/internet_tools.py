@@ -399,9 +399,9 @@ class InternetTools:
                 locations.extend(row for row in page if isinstance(row, dict))
                 total = int(headers.get("X-Total-Count", 0) or 0)
                 link = str(headers.get("Link", "") or "")
-                next_link = re.search(r"<([^>]+)>\\s*;\\s*rel=[\"']?next", link, re.I)
+                next_link = re.search(r"<([^>]+)>\s*;\s*rel=[\"']?next", link, re.I)
                 if next_link:
-                    next_offset = re.search(r"[?&]offset=(\\d+)", next_link.group(1))
+                    next_offset = re.search(r"[?&]offset=(\d+)", next_link.group(1))
                     offset = int(next_offset.group(1)) if next_offset else offset + len(page)
                     if total and offset >= total:
                         break
