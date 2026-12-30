@@ -53,6 +53,11 @@ jobs:
               out.write(f"prerelease={'true' if prerelease else 'false'}\n")
           PY
 
+      - name: Run syntax and offline regression tests before publishing
+        run: |
+          python3 -m compileall -q picontrol
+          PYTHONPATH=picontrol python3 -m unittest discover -s picontrol -p "test_*.py" -v
+
       - name: Check if tag already exists
         id: tag_check
         run: |
