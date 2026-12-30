@@ -374,7 +374,7 @@ class InternetTools:
         if not city:
             return (
                 "Für die Suche nach Ladestationen brauche ich einen Ort. "
-                "Hinterlege ihn in den Einstellungen unter «Wetter-Standort» "
+                "Hinterlege ihn in den Einstellungen unter «Wetter- und Suchstandort» "
                 "oder nenne eine Stadt in deiner Frage."
             )
 
