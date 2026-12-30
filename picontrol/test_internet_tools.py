@@ -1,5 +1,7 @@
 """Offline unit tests for the accountless internet research layer."""
 import unittest
+from io import BytesIO
+from unittest.mock import patch
 
 from internet_tools import (
     _PageText,
@@ -48,6 +50,33 @@ class QueryRoutingTests(unittest.TestCase):
 
 
 class DirectSourceTests(unittest.TestCase):
+    def test_public_transport_query_includes_configured_place(self):
+        tools = InternetTools("de", location="Lausanne")
+        query = tools._query_for("Wann fährt der nächste Zug?", "transit", "Lausanne")
+        self.assertIn("Lausanne", query)
+
+    def test_pollen_reads_meteoswiss_hourly_csv_for_configured_location(self):
+        tools = InternetTools("de", location="Lausanne")
+        payload = (
+            "time;alder;birch;grass\\n"
+            "2026-12-30T12:00:00+01:00;1;2;3\\n"
+        ).encode("latin-1")
+        with patch("internet_tools.urlopen", return_value=BytesIO(payload)):
+            result = tools._pollen_measurements("Wie ist die Pollenbelastung?")
+        self.assertIn("Lausanne", result)
+        self.assertIn("MeteoSwiss", result)
+        self.assertIn("grass: 3", result)
+
+    def test_general_search_uses_rss_if_ddgs_cannot_initialize(self):
+        tools = InternetTools("de")
+        tools._ddgs_class = lambda: (_ for _ in ()).throw(RuntimeError("DDGS unavailable"))
+        tools._rss_search = lambda query, news=False: [{
+            "title": "Test result", "href": "https://example.com/test",
+            "body": "A search result", "date": "",
+        }]
+        result = tools._search("a current test query")
+        self.assertEqual(result[0]["title"], "Test result")
+
     def test_public_transport_api_route_is_formatted(self):
         tools = InternetTools("de")
         tools._get_json = lambda url, params=None, timeout=10: {
