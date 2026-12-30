@@ -716,10 +716,21 @@ class InternetTools:
 
     def _search(self, query: str, news: bool = False):
         """Try several public DDGS backends; one blocked engine must not end the search."""
-        DDGS = self._ddgs_class()
+        failures = []
+        try:
+            DDGS = self._ddgs_class()
+        except Exception as exc:
+            failures.append(f"DDGS: {_clean_snippet(str(exc), 120) or exc.__class__.__name__}")
+            try:
+                rss_items = self._rss_search(query, news=news)
+                if rss_items:
+                    return rss_items[:MAX_RESULTS]
+            except Exception as rss_exc:
+                failures.append(f"RSS: {_clean_snippet(str(rss_exc), 120) or rss_exc.__class__.__name__}")
+            detail = "; ".join(failures[-2:])
+            raise InternetSearchError(self._message("search_failed") + " " + detail) from exc
         region = {"de": "ch-de", "en": "ch-en", "fr": "ch-fr", "it": "ch-it"}[self.language]
         client = DDGS(timeout=8)
-        failures = []
         if news:
             for backend in ("auto", "bing", "duckduckgo", "yahoo"):
                 try:
