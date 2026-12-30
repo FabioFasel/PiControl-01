@@ -19,6 +19,7 @@ import sys
 import threading
 import time
 import unicodedata
+import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from urllib.parse import urlencode, urljoin, urlsplit
 from urllib.request import Request, urlopen
@@ -669,6 +670,50 @@ class InternetTools:
             return f"{query} {place}".strip()
         return query
 
+    def _rss_search(self, query: str, news: bool = False):
+        """Keyless RSS fallback when every DDGS search backend is blocked."""
+        hosts = [
+            ("https://www.bing.com/news/search?format=rss", query) if news
+            else ("https://www.bing.com/search?format=rss", query)
+        ]
+        if news:
+            hosts.append((
+                "https://news.google.com/rss/search",
+                query + "&hl=de&gl=CH&ceid=CH:de",
+            ))
+        failures = []
+        for base, search_text in hosts:
+            try:
+                if "google.com" in base:
+                    url = base + "?" + urlencode({"q": query, "hl": "de", "gl": "CH", "ceid": "CH:de"})
+                else:
+                    url = base + "&" + urlencode({"q": search_text, "cc": "CH"})
+                request = Request(url, headers={
+                    "User-Agent": USER_AGENT,
+                    "Accept": "application/rss+xml, application/xml, text/xml",
+                })
+                with urlopen(request, timeout=12) as response:
+                    payload = response.read(1_500_000)
+                root = ET.fromstring(payload)
+                found = []
+                for item in root.findall(".//item")[:MAX_RESULTS]:
+                    title = _clean_snippet(item.findtext("title") or "", 180)
+                    link = (item.findtext("link") or "").strip()
+                    description = _clean_snippet(item.findtext("description") or "", 500)
+                    published = _clean_snippet(item.findtext("pubDate") or "", 80)
+                    if title and _public_http_url(link):
+                        found.append({
+                            "title": title, "href": link,
+                            "body": description, "date": published,
+                        })
+                if found:
+                    return found[:MAX_RESULTS]
+            except Exception as exc:
+                failures.append(_clean_snippet(str(exc), 100) or exc.__class__.__name__)
+        if failures:
+            raise InternetSearchError("RSS-Fallback: " + "; ".join(failures[-2:]))
+        return []
+
     def _search(self, query: str, news: bool = False):
         """Try several public DDGS backends; one blocked engine must not end the search."""
         DDGS = self._ddgs_class()
@@ -696,6 +741,13 @@ class InternetTools:
                     return list(items)[:MAX_RESULTS]
             except Exception as exc:
                 failures.append(f"{backend}: {_clean_snippet(str(exc), 100) or exc.__class__.__name__}")
+        # Independent no-key RSS endpoints provide a final route if DDGS backends fail.
+        try:
+            rss_items = self._rss_search(query, news=news)
+            if rss_items:
+                return rss_items[:MAX_RESULTS]
+        except Exception as exc:
+            failures.append(f"RSS: {_clean_snippet(str(exc), 120) or exc.__class__.__name__}")
         detail = "; ".join(failures[-3:]) or "Alle öffentlichen Suchdienste lieferten keine Treffer."
         raise InternetSearchError(self._message("search_failed") + " " + detail)
 
