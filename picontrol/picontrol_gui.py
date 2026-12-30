@@ -41,6 +41,11 @@ except Exception:
     except Exception:
         update_manager = None
 
+try:
+    from .versioning import parse_version, is_test_release, release_matches_channel
+except ImportError:
+    from versioning import parse_version, is_test_release, release_matches_channel
+
 BASE = Path(__file__).resolve().parent
 VERSION_FILE = BASE / "VERSION"
 
@@ -263,18 +268,6 @@ def nm_split(line):
     return [p.replace("\\:", ":").replace("\\\\", "\\") for p in re.split(r"(?<!\\):", line)]
 
 
-def parse_version(v):
-    text = str(v).strip().lower()
-    nums = re.findall(r"\d+", text)
-    core = tuple(int(n) for n in nums[:3])
-    core += (0,) * (3 - len(core))
-    match = re.search(r"(dev|alpha|beta|rc)(?:[\s._-]*([0-9]+))?", text)
-    if match:
-        rank = {"dev": 0, "alpha": 1, "beta": 2, "rc": 3}[match.group(1)]
-        return core + (0, rank, int(match.group(2) or 0))
-    return core + (1, 0, 0)
-
-
 def check_github_update(channel="stable", required_tag=None):
     """Return the newest allowed release, or the exact maintainer-required tag."""
     channel = "beta" if channel == "beta" else "stable"
@@ -307,11 +300,11 @@ def check_github_update(channel="stable", required_tag=None):
             tag = str(selected.get("tag_name") or "").strip()
             version = tag[1:] if tag.lower().startswith("v") else tag
             is_prerelease = bool(selected.get("prerelease"))
-            is_alpha_or_beta = bool(re.search(r"-(alpha|beta)(?:[.-][0-9]+)?$", version, re.IGNORECASE))
+            is_alpha_or_beta = is_test_release(version)
             if is_prerelease and not is_alpha_or_beta:
                 return False, "", "", "Das markierte Vorab-Update ist weder Alpha noch Beta.", ""
-            if is_prerelease and channel != "beta":
-                return False, "", "", "Alpha- und Beta-Updates sind in den Einstellungen deaktiviert.", ""
+            if not release_matches_channel(version, is_prerelease, channel):
+                return False, "", "", "Alpha- und Beta-Updates sind in den Einstellungen deaktiviert oder das Release ist falsch markiert.", ""
             if not is_prerelease and is_alpha_or_beta:
                 return False, "", "", "Die markierte Vorab-Version ist nicht als Vorab-Release gekennzeichnet.", ""
             if parse_version(version) > parse_version(VERSION):
@@ -329,9 +322,7 @@ def check_github_update(channel="stable", required_tag=None):
                 continue
             version = tag[1:] if tag.lower().startswith("v") else tag
             is_alpha_or_beta = bool(re.search(r"-(alpha|beta)(?:[.-][0-9]+)?$", version, re.IGNORECASE))
-            if channel == "stable" and is_prerelease:
-                continue
-            if channel == "beta" and is_prerelease and not is_alpha_or_beta:
+            if not release_matches_channel(version, is_prerelease, channel):
                 continue
             candidates.append((parse_version(version), version, tag, release.get("html_url", "")))
 
