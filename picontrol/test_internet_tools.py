@@ -59,6 +59,26 @@ class DirectSourceTests(unittest.TestCase):
         query = tools._query_for("Wann fährt der nächste Zug?", "transit", "Lausanne")
         self.assertIn("Lausanne", query)
 
+    def test_pollen_unsupported_saved_town_uses_general_search_fallback(self):
+        tools = InternetTools("de", location="Fribourg")
+        self.assertEqual(tools._pollen_measurements("Wie ist die Pollenbelastung?"), "")
+
+    def test_transit_api_failure_uses_location_aware_general_search(self):
+        tools = InternetTools("de", location="Lausanne")
+        def failed_lookup(*args, **kwargs):
+            raise RuntimeError("transport API unavailable")
+        tools._transport_lookup = failed_lookup
+        tools._search = lambda query, news=False: [{
+            "title": "SBB timetable results", "href": "https://example.com/timetable",
+            "body": "A public transport search result.", "date": "",
+        }]
+        tools._read_page = lambda url: ""
+        with patch("internet_tools._public_http_url", return_value=True):
+            result = tools.research("Wann fährt der nächste Zug nach Bern?", "transit")
+        self.assertIn("direkte Schweizer Fahrplan-Schnittstelle war nicht erreichbar", result)
+        self.assertIn("SBB timetable results", result)
+        self.assertIn("Lausanne", result)
+
     def test_pollen_reads_meteoswiss_hourly_csv_for_configured_location(self):
         tools = InternetTools("de", location="Lausanne")
         payload = (
