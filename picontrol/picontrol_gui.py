@@ -712,9 +712,8 @@ class App:
             if d:
                 self.important_check_at = time.time() + 300
                 if not self.update_info.get("busy") and not self.update_info.get("overlay"):
-                    self.toast("Wichtiges Update wird automatisch installiert …")
-                    is_test = bool(re.search(r"-(alpha|beta)(?:[.-][0-9]+)?$", str(d), re.IGNORECASE))
-                    self.check_updates(channel="beta" if is_test else "stable", required_tag=str(d))
+                    # A mandatory update must never override the user's selected release channel.
+                    self.check_updates(channel=self.update_channel, required_tag=str(d))
             else:
                 self.important_check_at = time.time() + 60
         elif kind == "update_result":
