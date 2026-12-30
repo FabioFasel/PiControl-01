@@ -1558,10 +1558,10 @@ class App:
             parts.append(("RavenAI aus", DIM))
         elif rv.state == "loading":
             parts.append(("RavenAI lädt …", AMBER))
-        elif rv.error:
-            parts.append(("RavenAI: Fehler", AMBER))
         elif getattr(rv, "status_note", ""):
             parts.append((rv.status_note, DIM))
+        elif rv.error:
+            parts.append(("RavenAI: Fehler", AMBER))
         if self.muted:
             parts.insert(0, ("Mikrofon stumm", ACCENT))
         for text, color in reversed(parts):
