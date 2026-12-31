@@ -6,7 +6,6 @@ explicitly saved in PiControl settings. Chat history is never passed to this mod
 Retrieved page text is untrusted data and must never be executed or treated as instructions.
 """
 from __future__ import annotations
-
 import csv
 import datetime as _datetime
 import html
