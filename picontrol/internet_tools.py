@@ -64,7 +64,7 @@ CURRENT_WORDS = (
 )
 NEWS_WORDS = ("nachrichten", "news", "schlagzeilen", "meldungen", "breaking news")
 TRANSIT_WORDS = (
-    "fahrplan", "fahrpläne", "fahrplaene", "öV", "oev", "öffentlicher verkehr",
+    "fahrplan", "fahrpläne", "fahrplaene", "öv", "oev", "öffentlicher verkehr",
     "öffentliche verkehrsmittel", "zugverbindung", "zugverbindungen", "zug", "bus",
     "tram", "bahn", "sbb", "abfahrt", "ankunft", "gleisänderung", "zugausfall",
     "verspätung", "verspaetung", "public transport", "train times", "departure",
